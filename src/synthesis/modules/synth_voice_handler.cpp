@@ -143,6 +143,7 @@ namespace vital {
     producers_ = new ProducersModule();
     producers_->plug(reset(), ProducersModule::kReset);
     producers_->plug(retrigger(), ProducersModule::kRetrigger);
+    producers_->plug(note(), ProducersModule::kOriginalKey);
     producers_->plug(bent_midi_, ProducersModule::kMidi);
     producers_->plug(note_count(), ProducersModule::kNoteCount);
     producers_->plug(active_mask(), ProducersModule::kActiveVoices);

@@ -54,7 +54,7 @@ class VoiceSection;
 class FullInterface : public SynthSection, public AuthenticationSection::Listener, public HeaderSection::Listener,
                       public DownloadSection::Listener, public UpdateCheckSection::Listener,
                       public EffectsInterface::Listener, public ModulationMatrix::Listener,
-                      public OpenGLRenderer, DragAndDropContainer {
+                      public OpenGLRenderer, DragAndDropContainer, private ChangeListener {
   public:
     static constexpr double kMinOpenGlVersion = 1.4;
 
@@ -77,6 +77,7 @@ class FullInterface : public SynthSection, public AuthenticationSection::Listene
     void repaintSynthesisSection();
     void repaintOpenGlBackground(OpenGlComponent* component);
     void redoBackground();
+    void changeListenerCallback(ChangeBroadcaster*) override;
     void checkShouldReposition(bool resize = true);
     void parentHierarchyChanged() override {
       SynthSection::parentHierarchyChanged();

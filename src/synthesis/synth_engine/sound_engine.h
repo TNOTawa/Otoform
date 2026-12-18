@@ -81,7 +81,7 @@ namespace vital {
       void setChannelSlide(int channel, mono_float value, int sample);
       void setChannelRangeSlide(int from_channel, int to_channel, mono_float value, int sample);
       Wavetable* getWavetable(int index);
-      Sample* getSample();
+      Sample* getSample(int layer=0);
       LineGenerator* getLfoSource(int index);
 
       void sustainOn(int channel);

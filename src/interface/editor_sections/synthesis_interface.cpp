@@ -33,15 +33,13 @@ SynthesisInterface::SynthesisInterface(Authentication* auth,
   addSubSection(filter_section_1_.get());
   filter_section_1_->addListener(this);
 
-  for (int i = 0; i < vital::kNumOscillators; ++i) {
-    oscillators_[i] = std::make_unique<OscillatorSection>(auth, i, mono_modulations, poly_modulations);
-    addSubSection(oscillators_[i].get());
-    oscillators_[i]->addListener(this);
+  for (int i=0;i<3;++i) {
+    layers_[i]=std::make_unique<SampleSection>(String::charToString('A'+i), i);
+    layers_[i]->changeLayer=[this](int index){showLayer(index);};
+    addSubSection(layers_[i].get());
+    layers_[i]->addListener(this);
+    layers_[i]->setVisible(i==0);
   }
-
-  sample_section_ = std::make_unique<SampleSection>("SMP");
-  addSubSection(sample_section_.get());
-  sample_section_->addListener(this);
 
   setOpaque(false);
 }
@@ -59,62 +57,19 @@ void SynthesisInterface::resized() {
   int width_right = active_width - width_left;
   int right_x = width_left + padding;
 
-  int oscillator_margin = oscillators_[0]->findValue(Skin::kWidgetMargin);
-  int oscillator_height = 2 * (int)oscillators_[0]->getKnobSectionHeight() - oscillator_margin;
-
-  for (int i = 0; i < vital::kNumOscillators; ++i)
-    oscillators_[i]->setBounds(0, i * (oscillator_height + padding), getWidth(), oscillator_height);
-
-  int sample_y = oscillators_[vital::kNumOscillators - 1]->getBottom() + padding;
-  int sample_height = sample_section_->getKnobSectionHeight();
-  int filter_y = sample_y + sample_height + findValue(Skin::kLargePadding);
+  int sample_height = 7*int(layers_[0]->getKnobSectionHeight()) - 3*int(findValue(Skin::kWidgetMargin)) + 3*padding;
+  int filter_y = sample_height + findValue(Skin::kLargePadding);
   int filter_height = getHeight() - filter_y;
-
-  sample_section_->setBounds(0, sample_y, getWidth(), sample_height);
+  for (auto& layer : layers_) layer->setBounds(0,0,getWidth(),sample_height);
 
   filter_section_1_->setBounds(0, filter_y, width_left, filter_height);
   filter_section_2_->setBounds(right_x, filter_y, width_right, filter_height);
   SynthSection::resized();
 }
 
-void SynthesisInterface::visibilityChanged() {
-  if (isShowing()) {
-    for (int i = 0; i < vital::kNumOscillators; ++i)
-      oscillators_[i]->loadBrowserState();
-  }
-}
-
-void SynthesisInterface::distortionTypeChanged(OscillatorSection* section, int distortion_type) {
-  bool dependents[vital::kNumOscillators];
-  for (int i = 0; i < vital::kNumOscillators; ++i)
-    dependents[i] = false;
-
-  int index = section->index();
-  int last_index = index;
-  while (!dependents[index]) {
-    dependents[index] = true;
-    last_index = index;
-    int type = oscillators_[index]->getDistortion();
-    if (vital::SynthOscillator::isFirstModulation(type))
-      index = vital::ProducersModule::getFirstModulationIndex(index);
-    else if (vital::SynthOscillator::isSecondModulation(type))
-      index = vital::ProducersModule::getSecondModulationIndex(index);
-    else
-      return;
-  }
-
-  oscillators_[last_index]->resetOscillatorModulationDistortionType();
-}
-
-void SynthesisInterface::oscillatorDestinationChanged(OscillatorSection* section, int destination) {
-  bool filter1_on = destination == vital::constants::kFilter1 || destination == vital::constants::kDualFilters;
-  bool filter2_on = destination == vital::constants::kFilter2 || destination == vital::constants::kDualFilters;
-  for (int i = 0; i < vital::kNumOscillators; ++i) {
-    if (oscillators_[i].get() == section) {
-      filter_section_1_->setOscillatorInput(i, filter1_on);
-      filter_section_2_->setOscillatorInput(i, filter2_on);
-    }
-  }
+void SynthesisInterface::showLayer(int layer) {
+  for (int i=0;i<3;++i) layers_[i]->setVisible(i==layer);
+  repaintBackground();
 }
 
 void SynthesisInterface::filterSerialSelected(FilterSection* section) {
@@ -126,18 +81,20 @@ void SynthesisInterface::filterSerialSelected(FilterSection* section) {
 
 void SynthesisInterface::oscInputToggled(FilterSection* section, int index, bool on) {
   int filter_index = section == filter_section_1_.get() ? 0 : 1;
-  oscillators_[index]->toggleFilterInput(filter_index, on);
+  layers_[index]->toggleFilterInput(filter_index, on);
 }
 
 void SynthesisInterface::sampleInputToggled(FilterSection* section, bool on) {
   int filter_index = section == filter_section_1_.get() ? 0 : 1;
-  sample_section_->toggleFilterInput(filter_index, on);
+  layers_[0]->toggleFilterInput(filter_index, on);
 }
 
 void SynthesisInterface::sampleDestinationChanged(SampleSection* section, int destination) {
   bool filter1_on = destination == vital::constants::kFilter1 || destination == vital::constants::kDualFilters;
   bool filter2_on = destination == vital::constants::kFilter2 || destination == vital::constants::kDualFilters;
-  filter_section_1_->setSampleInput(filter1_on);
-  filter_section_2_->setSampleInput(filter2_on);
+  for (int i=0;i<3;++i) if (layers_[i].get()==section) {
+    filter_section_1_->setOscillatorInput(i,filter1_on);
+    filter_section_2_->setOscillatorInput(i,filter2_on);
+  }
 }
 

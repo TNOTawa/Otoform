@@ -17,6 +17,7 @@
 #pragma once
 
 #include "processor.h"
+#include "oto_audio.h"
 #include "json/json.h"
 #include "utils.h"
 
@@ -26,91 +27,25 @@ namespace vital {
 
   class Sample {
     public:
-      static constexpr int kDefaultSampleLength = 44100;
-      static constexpr int kUpsampleTimes = 1;
-      static constexpr int kBufferSamples = 4;
-      static constexpr int kMinSize = 4;
-
-      struct SampleData {
-        SampleData(int l, int sr, bool s) : length(l), sample_rate(sr), stereo(s) { }
-        
-        int length;
-        int sample_rate;
-        bool stereo;
-        std::vector<std::unique_ptr<mono_float[]>> left_buffers;
-        std::vector<std::unique_ptr<mono_float[]>> left_loop_buffers;
-        std::vector<std::unique_ptr<mono_float[]>> right_buffers;
-        std::vector<std::unique_ptr<mono_float[]>> right_loop_buffers;
-
-        JUCE_LEAK_DETECTOR(SampleData)
-      };
-    
-      Sample();
-
-      void loadSample(const mono_float* buffer, int size, int sample_rate);
-      void loadSample(const mono_float* left_buffer, const mono_float* right_buffer, int size, int sample_rate);
+      static constexpr int maxFrames = 17640000;
+      using Snapshot = std::shared_ptr<const oto::Clip>;
+      Sample() { init(); }
+      void init();
+      void loadSample(const float* buffer, int size, int rate);
+      void loadSample(const float* left, const float* right, int size, int rate);
+      Snapshot snapshot() const { return std::atomic_load(&clip_); }
+      void publish(Snapshot clip) { std::atomic_store(&clip_, std::move(clip)); }
       void setName(const std::string& name) { name_ = name; }
       std::string getName() const { return name_; }
       void setLastBrowsedFile(const std::string& path) { last_browsed_file_ = path; }
       std::string getLastBrowsedFile() const { return last_browsed_file_; }
-
-      force_inline int originalLength() const { return current_data_->length; }
-      force_inline int upsampleLength() { return originalLength() * (1 << kUpsampleTimes); }
-      force_inline int sampleRate() const { return current_data_->sample_rate; }
-
-      force_inline int activeLength() const { return active_audio_data_.load()->length * (1 << kUpsampleTimes); }
-      force_inline int activeSampleRate() const { return active_audio_data_.load()->sample_rate; }
-
-      force_inline const mono_float* buffer() const { return current_data_->left_buffers[kUpsampleTimes].get() + 1; }
-      void init();
-
-      int getActiveIndex(mono_float delta) {
-        int octaves = utils::ilog2(std::max<int>(delta, 1));
-        return std::min(octaves, (int)active_audio_data_.load()->left_buffers.size() - 1);
-      }
-
-      force_inline const mono_float* getActiveLeftBuffer(int index) {
-        VITAL_ASSERT(index >= 0 && index < active_audio_data_.load()->left_buffers.size());
-
-        return active_audio_data_.load()->left_buffers[index].get();
-      }
-
-      force_inline const mono_float* getActiveLeftLoopBuffer(int index) {
-        VITAL_ASSERT(index >= 0 && index < active_audio_data_.load()->left_loop_buffers.size());
-
-        return active_audio_data_.load()->left_loop_buffers[index].get();
-      }
-
-      force_inline const mono_float* getActiveRightBuffer(int index) {
-        if (active_audio_data_.load()->stereo) {
-          VITAL_ASSERT(index >= 0 && index < active_audio_data_.load()->right_buffers.size());
-          return active_audio_data_.load()->right_buffers[index].get();
-        }
-        return getActiveLeftBuffer(index);
-      }
-
-      force_inline const mono_float* getActiveRightLoopBuffer(int index) {
-        if (active_audio_data_.load()->stereo) {
-          VITAL_ASSERT(index >= 0 && index < active_audio_data_.load()->right_loop_buffers.size());
-          return active_audio_data_.load()->right_loop_buffers[index].get();
-        }
-        return getActiveLeftLoopBuffer(index);
-      }
-
-      force_inline void markUsed() { active_audio_data_ = current_data_; }
-      force_inline void markUnused() { active_audio_data_ = nullptr; }
-
       json stateToJson();
-      void jsonToState(json data);
-
-    protected:
-      std::string name_;
-      std::string last_browsed_file_;
-      SampleData* current_data_;
-      std::atomic<SampleData*> active_audio_data_;
-      std::unique_ptr<SampleData> data_;
-
-      JUCE_LEAK_DETECTOR(Sample)
+      void jsonToState(const json& data);
+      std::atomic<float> position{-1};
+      std::array<float,128> slides{};
+    private:
+      Snapshot clip_;
+      std::string name_, last_browsed_file_;
   };
 
   class SampleSource : public Processor {
@@ -134,7 +69,27 @@ namespace vital {
         kLoop,
         kBounce,
         kPan,
+        kOriginalKey,
         kNoteCount,
+        kStart,
+        kEnd,
+        kPosition,
+        kSpeed,
+        kCrossfade,
+        kLoopStart,
+        kLoopLength,
+        kRoot,
+        kFlatten,
+        kEnhance,
+        kFormant,
+        kNoise,
+        kVoices,
+        kDetune,
+        kWidth,
+        kReverse,
+        kStretch,
+        kPreserve,
+
         kNumInputs
       };
 
@@ -152,18 +107,11 @@ namespace vital {
       force_inline Output* getPhaseOutput() const { return phase_output_.get(); }
 
     private:
-      poly_float snapTranspose(poly_float input_midi, poly_float transpose, int quantize);
-
+      oto::Head heads_[poly_float::kSize][8];
+      int voice_count_[poly_float::kSize]{};
       poly_float pan_amplitude_;
-      int transpose_quantize_;
-      poly_float last_quantized_transpose_;
-      poly_float sample_index_;
-      poly_float sample_fraction_;
-      poly_float phase_inc_;
-      poly_mask bounce_mask_;
       std::shared_ptr<cr::Output> phase_output_;
       utils::RandomGenerator random_generator_;
-
       std::shared_ptr<Sample> sample_;
 
       JUCE_LEAK_DETECTOR(SampleSource)

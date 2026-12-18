@@ -15,79 +15,40 @@
  */
 
 #pragma once
-
-#include "JuceHeader.h"
-
 #include "synth_section.h"
-#include "preset_selector.h"
 #include "sample_viewer.h"
-#include "transpose_quantize.h"
+#include "synth_button.h"
+#include "synth_slider.h"
 
-class SynthSlider;
-class OpenGlShapeButton;
-
-class SampleSection : public SynthSection, public SampleViewer::Listener, public PresetSelector::Listener,
-                      TransposeQuantizeButton::Listener {
-  public:
-    class Listener {
-      public:
-        virtual ~Listener() { }
-        virtual void sampleDestinationChanged(SampleSection* sample, int destination) = 0;
-    };
-
-    SampleSection(String name);
-    ~SampleSection();
-
-    void parentHierarchyChanged() override;
-
-    void paintBackground(Graphics& g) override;
-    void paintBackgroundShadow(Graphics& g) override { if (isActive()) paintTabShadow(g); }
-    void setActive(bool active) override;
-    void resized() override;
-    void reset() override;
-    void setAllValues(vital::control_map& controls) override;
-    void buttonClicked(Button* clicked_button) override;
-    void setDestinationSelected(int selection);
-    void setupDestination();
-    void toggleFilterInput(int filter_index, bool on);
-
-    void loadFile(const File& file) override;
-    void sampleLoaded(const File& file) override { loadFile(file); }
-    File getCurrentFile() override { return File(sample_->getLastBrowsedFile()); }
-
-    void prevClicked() override;
-    void nextClicked() override;
-    void textMouseDown(const MouseEvent& e) override;
-    void quantizeUpdated() override;
-
-    void addListener(Listener* listener) { listeners_.push_back(listener); }
-
-  private:
-    std::vector<Listener*> listeners_;
-    std::unique_ptr<TransposeQuantizeButton> transpose_quantize_button_;
-    std::unique_ptr<SynthSlider> transpose_;
-    std::unique_ptr<SynthSlider> tune_;
-    std::unique_ptr<SynthSlider> pan_;
-    std::unique_ptr<SynthSlider> level_;
-    std::unique_ptr<SampleViewer> sample_viewer_;
-    std::unique_ptr<PresetSelector> preset_selector_;
-
-    int current_destination_;
-    std::string destination_control_name_;
-    std::unique_ptr<PlainTextComponent> destination_text_;
-    std::unique_ptr<ShapeButton> destination_selector_;
-    std::unique_ptr<OpenGlShapeButton> prev_destination_;
-    std::unique_ptr<OpenGlShapeButton> next_destination_;
-
-    std::unique_ptr<SynthButton> on_;
-    std::unique_ptr<OpenGlShapeButton> loop_;
-    std::unique_ptr<OpenGlShapeButton> bounce_;
-    std::unique_ptr<OpenGlShapeButton> keytrack_;
-    std::unique_ptr<OpenGlShapeButton> random_phase_;
-
-    AudioSampleBuffer sample_buffer_;
-    vital::Sample* sample_;
-
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SampleSection)
+class SampleSection : public SynthSection {
+ public:
+  struct Listener {
+    virtual ~Listener() = default;
+    virtual void sampleDestinationChanged(SampleSection*,int) = 0;
+  };
+  SampleSection(String name, int layer=0);
+  void parentHierarchyChanged() override;
+  void paintBackground(Graphics&) override;
+  void resized() override;
+  void reset() override;
+  void setAllValues(vital::control_map&) override;
+  void buttonClicked(Button*) override;
+  void sliderValueChanged(Slider*) override;
+  void setDestinationSelected(int);
+  void toggleFilterInput(int,bool);
+  void loadFile(const File&);
+  void addListener(Listener* l) { listeners_.push_back(l); }
+  std::function<void(int)> changeLayer;
+ private:
+  void act(int);
+  void detected(bool fresh);
+  void error(String);
+  std::vector<Listener*> listeners_;
+  int layer_, preview_=-1;
+  std::string prefix_;
+  vital::Sample* sample_=nullptr;
+  SampleViewer view_;
+  std::unique_ptr<SynthSlider> knobs_[19];
+  std::unique_ptr<OpenGlToggleButton> buttons_[8];
+  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SampleSection)
 };
-

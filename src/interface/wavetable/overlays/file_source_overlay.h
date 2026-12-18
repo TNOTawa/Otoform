@@ -15,6 +15,7 @@
  */
 
 #pragma once
+#include "open_gl_line_renderer.h"
 
 #include "JuceHeader.h"
 

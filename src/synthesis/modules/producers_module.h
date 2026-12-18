@@ -28,6 +28,7 @@ namespace vital {
         kRetrigger,
         kMidi,
         kActiveVoices,
+        kOriginalKey,
         kNoteCount,
         kNumInputs
       };
@@ -56,21 +57,19 @@ namespace vital {
       virtual Processor* clone() const override { return new ProducersModule(*this); }
 
       Wavetable* getWavetable(int index) {
-        return oscillators_[index]->getWavetable();
+        return nullptr;
       }
 
-      Sample* getSample() { return sampler_->getSample(); }
-      Output* samplePhaseOutput() { return sampler_->getPhaseOutput(); }
+      Sample* getSample(int layer=0) { return layers_[layer]->getSample(); }
+      Output* samplePhaseOutput() { return layers_[0]->getPhaseOutput(); }
       void setFilter1On(const Value* on) { filter1_on_ = on; }
       void setFilter2On(const Value* on) { filter2_on_ = on; }
 
     protected:
       bool isFilter1On() { return filter1_on_ == nullptr || filter1_on_->value() != 0.0f; }
       bool isFilter2On() { return filter2_on_ == nullptr || filter2_on_->value() != 0.0f; }
-      OscillatorModule* oscillators_[kNumOscillators];
-      Value* oscillator_destinations_[kNumOscillators];
-      Value* sample_destination_;
-      SampleModule* sampler_;
+      SampleModule* layers_[3];
+      Value* destinations_[3];
 
       const Value* filter1_on_;
       const Value* filter2_on_;

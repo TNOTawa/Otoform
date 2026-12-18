@@ -14,6 +14,7 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "oto_ui.h"
 #include "modulation_button.h"
 
 #include "default_look_and_feel.h"
@@ -138,7 +139,7 @@ void ModulationButton::paintBackground(Graphics& g) {
     text = ModulationMatrix::getUiSourceDisplayName(getName());
 
   int font_area_height = kFontAreaHeightRatio * width;
-  g.drawText(text, meter_bounds.getRight(), 0, width - meter_bounds.getRight(),
+  otoUi::draw(g, text, meter_bounds.getRight(), 0, width - meter_bounds.getRight(),
              font_area_height, Justification::centred);
 
   if (connect_right_ && !selected_) {

@@ -94,7 +94,11 @@ namespace Steinberg
 #ifdef _NATIVE_WCHAR_T_DEFINED
 	typedef __wchar_t char16;
 #elif SMTG_CPP11
+	#if defined(__MINGW32__)
+	typedef wchar_t char16;
+#else
 	typedef char16_t char16;
+#endif
 #else
 	typedef int16 char16;
 #endif

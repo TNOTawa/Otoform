@@ -287,8 +287,8 @@ WavetableCreator* SynthBase::getWavetableCreator(int index) {
   return wavetable_creators_[index].get();
 }
 
-vital::Sample* SynthBase::getSample() {
-  return engine_->getSample();
+vital::Sample* SynthBase::getSample(int layer) {
+  return engine_->getSample(layer);
 }
 
 LineGenerator* SynthBase::getLfoSource(int index) {
@@ -305,12 +305,7 @@ int SynthBase::getSampleRate() {
 
 void SynthBase::initEngine() {
   clearModulations();
-  if (getWavetableCreator(0)) {
-    for (int i = 0; i < vital::kNumOscillators; ++i)
-      getWavetableCreator(i)->init();
-
-    engine_->getSample()->init();
-  }
+  for (int i=0; i<3; ++i) engine_->getSample(i)->init();
 
   for (int i = 0; i < vital::kNumLfos; ++i)
     getLfoSource(i)->initTriangle();

@@ -355,8 +355,8 @@ namespace vital {
     return voice_handler_->getWavetable(index);
   }
 
-  Sample* SoundEngine::getSample() {
-    return voice_handler_->getSample();
+  Sample* SoundEngine::getSample(int layer) {
+    return voice_handler_->getSample(layer);
   }
 
   LineGenerator* SoundEngine::getLfoSource(int index) {

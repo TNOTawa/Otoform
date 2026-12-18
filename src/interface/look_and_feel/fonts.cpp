@@ -35,3 +35,70 @@ Fonts::Fonts() :
   proportional_title_.getGlyphPositions("test", glyphs, x_offsets);
   monospace_.getGlyphPositions("test", glyphs, x_offsets);
 }
+
+#include "oto_ui.h"
+#include <map>
+
+namespace otoUi {
+  static File preference() {
+    return File::getSpecialLocation(File::userApplicationDataDirectory)
+      .getChildFile("Otoform").getChildFile("language.txt");
+  }
+  static std::atomic<bool>& language() {
+    static std::atomic<bool> zh{preference().loadFileAsString().trim()!="en"};
+    return zh;
+  }
+  bool chinese() { return language().load(); }
+  ChangeBroadcaster& changes() {
+    static ChangeBroadcaster signal;
+    return signal;
+  }
+  void setChinese(bool enabled,bool save) {
+    if (save) {
+      File f=preference();
+      f.getParentDirectory().createDirectory();
+      f.replaceWithText(enabled?"zh":"en");
+    }
+    if (language().exchange(enabled)!=enabled) changes().sendSynchronousChangeMessage();
+  }
+
+  String tr(const String& english) {
+    if (!chinese() || english.isEmpty()) return english;
+    static const std::map<std::string,const char*> words={
+#include "oto_labels.inc"
+    };
+    String token=english.trim().toUpperCase();
+    auto found=words.find(token.toStdString());
+    if (found!=words.end()) return String::fromUTF8(found->second);
+    if (english.startsWithChar('*')) return "*"+tr(english.substring(1));
+    if (english.containsChar(':'))
+      return tr(english.upToFirstOccurrenceOf(":",false,false).trim())+String::fromUTF8(u8"  ·  ")+
+             tr(english.fromFirstOccurrenceOf(":",false,false).trim());
+    if (token.startsWith("DISCONNECT FROM ")) return String::fromUTF8(u8"断开 ")+tr(english.substring(16));
+    if (token.startsWith("CLEAR TUNING")) return String::fromUTF8(u8"清除调律");
+    int split=token.indexOfChar(' ');
+    if (split>0) {
+      String head=token.substring(0,split);
+      String tail=english.trim().substring(split+1).trim();
+      auto word=words.find(head.toStdString());
+      if (word!=words.end()) return String::fromUTF8(word->second)+" "+tr(tail);
+      if (head=="LFO" || head.containsOnly("0123456789"))
+        return head+" "+tr(tail);
+    }
+    return english;
+  }
+  Font fontFor(const String& s, const Font& f) {
+    auto ptr=s.getCharPointer();
+    while (!ptr.isEmpty()) {
+      if (ptr.getAndAdvance()>=0x2e80) {
+        static const Font cjk("Microsoft YaHei UI",15.f,Font::plain);
+        return cjk.withHeight(std::max(1.f,f.getHeight()*1.06f));
+      }
+    }
+    return f;
+  }
+  int width(const Font& f,const String& text) {
+    auto translated=tr(text);
+    return fontFor(translated,f).getStringWidth(translated);
+  }
+}

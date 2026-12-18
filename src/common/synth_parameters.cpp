@@ -174,13 +174,49 @@ namespace vital {
       ValueDetails::kLinear, false, "%", "Sub Pan", nullptr },
     { "sub_waveform", 0x000000, 0.0, PredefinedWaveFrames::kNumShapes - 1, 2.0, 0.0, 1.0,
       ValueDetails::kIndexed, false, "", "Sub Osc Waveform", nullptr },
-    { "sample_on", 0x000000, 0.0, 1.0, 0.0, 0.0, 1.0,
+    { "sample_start", 0x000000, 0, 1, 0, 0.0, 100,
+      ValueDetails::kLinear, false, "%", "Sample Start", nullptr },
+    { "sample_end", 0x000000, 0, 1, 1, 0.0, 100,
+      ValueDetails::kLinear, false, "%", "Sample End", nullptr },
+    { "sample_position", 0x000000, -1, 1, 0, 0.0, 100,
+      ValueDetails::kLinear, false, "%", "Sample Position", nullptr },
+    { "sample_speed", 0x000000, 0, 3, 1, 0.0, 100,
+      ValueDetails::kLinear, false, "%", "Sample Speed", nullptr },
+    { "sample_crossfade", 0x020000, 0, 200, 8, 0.0, 1,
+      ValueDetails::kLinear, false, " ms", "Sample Crossfade", nullptr },
+    { "sample_loop_start", 0x000000, 0, 1, 0.45, 0.0, 100,
+      ValueDetails::kLinear, false, "%", "Sample Loop start", nullptr },
+    { "sample_loop_length", 0x000000, 0.001, 1, 0.35, 0.0, 100,
+      ValueDetails::kLinear, false, "%", "Sample Loop length", nullptr },
+    { "sample_root", 0x000000, 0, 127, 60, 0.0, 1,
+      ValueDetails::kLinear, false, "", "Sample Root", nullptr },
+    { "sample_flatten", 0x000000, 0, 1, 0, 0.0, 100,
+      ValueDetails::kLinear, false, "%", "Sample Flatten", nullptr },
+    { "sample_enhance", 0x000000, 0, 1, 0, 0.0, 100,
+      ValueDetails::kLinear, false, "%", "Sample Enhance", nullptr },
+    { "sample_formant", 0x000000, -12, 12, 0, 0.0, 1,
+      ValueDetails::kLinear, false, "st", "Sample Formant", nullptr },
+    { "sample_noise", 0x000000, 0, 1, 0, 0.0, 100,
+      ValueDetails::kLinear, false, "%", "Sample Denoise", nullptr },
+    { "sample_voices", 0x000000, 1, 8, 1, 0.0, 1,
+      ValueDetails::kIndexed, false, "", "Sample Unison", nullptr },
+    { "sample_detune", 0x000000, 0, 1, 0.13, 0.0, 100,
+      ValueDetails::kLinear, false, "ct", "Sample Detune", nullptr },
+    { "sample_width", 0x000000, 0, 1, 0.7, 0.0, 100,
+      ValueDetails::kLinear, false, "%", "Sample Width", nullptr },
+    { "sample_reverse", 0x000000, 0, 1, 0, 0.0, 1,
+      ValueDetails::kIndexed, false, "", "Sample Reverse", strings::kOffOnNames },
+    { "sample_stretch", 0x000000, 0, 1, 0, 0.0, 1,
+      ValueDetails::kIndexed, false, "", "Sample Stretch", strings::kOffOnNames },
+    { "sample_preserve", 0x000000, 0, 1, 0, 0.0, 1,
+      ValueDetails::kIndexed, false, "", "Sample Lock formants", strings::kOffOnNames },
+    { "sample_on", 0x000000, 0.0, 1.0, 1.0, 0.0, 1.0,
       ValueDetails::kIndexed, false, "", "Sample Switch", strings::kOffOnNames },
     { "sample_random_phase", 0x000000, 0.0, 1.0, 0.0, 0.0, 1.0,
       ValueDetails::kIndexed, false, "", "Sample Random Phase", strings::kOffOnNames },
-    { "sample_keytrack", 0x000000, 0.0, 1.0, 0.0, 0.0, 1.0,
+    { "sample_keytrack", 0x000000, 0.0, 1.0, 1.0, 0.0, 1.0,
       ValueDetails::kIndexed, false, "", "Sample Keytrack", strings::kOffOnNames },
-    { "sample_loop", 0x000000, 0.0, 1.0, 1.0, 0.0, 1.0,
+    { "sample_loop", 0x000000, 0.0, 1.0, 0.0, 0.0, 1.0,
       ValueDetails::kIndexed, false, "", "Sample Loop", strings::kOffOnNames },
     { "sample_bounce", 0x000603, 0.0, 1.0, 0.0, 0.0, 1.0,
       ValueDetails::kIndexed, false, "", "Sample Bounce", strings::kOffOnNames },
@@ -192,7 +228,7 @@ namespace vital {
       ValueDetails::kLinear, false, "", "Sample Tune", nullptr },
     { "sample_level", 0x000000, 0.0, 1.0, 0.70710678119, 0.0, 1.0,
       ValueDetails::kQuadratic, false, "", "Sample Level", nullptr },
-    { "sample_destination", 0x000500, 0.0, constants::kNumSourceDestinations + constants::kNumEffects, 3.0, 0.0, 1.0,
+    { "sample_destination", 0x000500, 0.0, constants::kNumSourceDestinations - 1, 3.0, 0.0, 1.0,
       ValueDetails::kIndexed, false, "", "Sample Destination", strings::kDestinationNames },
     { "sample_pan", 0x000000, -1.0, 1.0, 0.0, 0.0, 100.0,
       ValueDetails::kLinear, false, "%", "Sample Pan", nullptr },
@@ -559,12 +595,16 @@ namespace vital {
     for (int lfo = 0; lfo < kNumRandomLfos; ++lfo)
       addParameterGroup(random_lfo_parameter_list, num_random_lfo_parameters, lfo, kRandomIdPrefix, kRandomNamePrefix);
 
-    int num_osc_parameters = sizeof(osc_parameter_list) / sizeof(ValueDetails);
-    for (int osc = 0; osc < kNumOscillatorsOld; ++osc)
-      addParameterGroup(osc_parameter_list, num_osc_parameters, osc, kOscIdPrefix, kOscNamePrefix);
-    for (int osc = kNumOscillatorsOld; osc < kNumOscillators; ++osc) {
-      addParameterGroup(osc_parameter_list, num_osc_parameters, osc, kOscIdPrefix,
-                        kOscNamePrefix, kNewOscillatorVersion);
+    for (int layer = 2; layer <= 3; ++layer) {
+      for (auto parameter : parameter_list) {
+        if (parameter.name.find("sample_") != 0) continue;
+        std::string id = std::to_string(layer);
+        if (parameter.name == "sample_on") parameter.default_value = 0;
+        parameter.name = "layer" + id + "_" + parameter.name.substr(7);
+        parameter.display_name = "Layer " + id + " " + parameter.display_name.substr(7);
+        details_lookup_[parameter.name] = parameter;
+        details_list_.push_back(&details_lookup_[parameter.name]);
+      }
     }
 
     int num_filter_parameters = sizeof(filter_parameter_list) / sizeof(ValueDetails);
@@ -582,12 +622,6 @@ namespace vital {
       addParameterGroup(mod_parameter_list, num_mod_parameters, modulation,
         kModulationIdPrefix, kModulationNamePrefix, kNewModulationVersion);
     }
-
-    details_lookup_["osc_1_on"].default_value = 1.0f;
-    details_lookup_["osc_2_destination"].default_value = 1.0f;
-    details_lookup_["osc_3_destination"].default_value = 3.0f;
-    details_lookup_["filter_1_osc1_input"].default_value = 1.0f;
-    details_lookup_["filter_2_osc2_input"].default_value = 1.0f;
 
     std::sort(details_list_.begin(), details_list_.end(), compareValueDetails);
   }

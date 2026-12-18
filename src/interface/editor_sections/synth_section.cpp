@@ -14,6 +14,7 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "oto_ui.h"
 #include "synth_section.h"
 
 #include "skin.h"
@@ -75,7 +76,7 @@ void SynthSection::paintSidewaysHeadingText(Graphics& g) {
   if (activator_)
     height = getHeight() - title_width / 2;
 
-  g.drawText(getName(), Rectangle<int>(0, 0, height, title_width), Justification::centred, false);
+  otoUi::draw(g, getName(), Rectangle<int>(0, 0, height, title_width), Justification::centred, false);
   g.restoreState();
 }
 
@@ -87,7 +88,7 @@ void SynthSection::paintHeadingText(Graphics& g) {
 
   g.setColour(findColour(Skin::kHeadingText, true));
   g.setFont(Fonts::instance()->proportional_light().withPointHeight(size_ratio_ * 14.0f));
-  g.drawText(TRANS(getName()), getTitleBounds(), Justification::centred, false);
+  otoUi::draw(g, TRANS(getName()), getTitleBounds(), Justification::centred, false);
 }
 
 void SynthSection::paintBackground(Graphics& g) {
@@ -582,7 +583,7 @@ void SynthSection::paintJointControl(Graphics& g, int x, int y, int width, int h
 
   setLabelFont(g);
   g.setColour(findColour(Skin::kBodyText, true));
-  g.drawText(name, x, y, width, findValue(Skin::kLabelBackgroundHeight), Justification::centred, false);
+  otoUi::draw(g, name, x, y, width, findValue(Skin::kLabelBackgroundHeight), Justification::centred, false);
 }
 
 void SynthSection::placeJointControls(int x, int y, int width, int height,
@@ -809,13 +810,13 @@ void SynthSection::drawLabel(Graphics& g, String text, Rectangle<int> component_
   drawLabelBackground(g, component_bounds, text_component);
   g.setColour(findColour(Skin::kBodyText, true));
   Rectangle<int> background_bounds = getLabelBackgroundBounds(component_bounds, text_component);
-  g.drawText(text, component_bounds.getX(), background_bounds.getY(),
+  otoUi::draw(g, text, component_bounds.getX(), background_bounds.getY(),
                    component_bounds.getWidth(), background_bounds.getHeight(), Justification::centred, false);
 }
 
 void SynthSection::drawTextBelowComponent(Graphics& g, String text, Component* component, int space, int padding) {
   int height = findValue(Skin::kLabelBackgroundHeight);
-  g.drawText(text, component->getX() - padding, component->getBottom() + space,
+  otoUi::draw(g, text, component->getX() - padding, component->getBottom() + space,
              component->getWidth() + 2 * padding, height, Justification::centred, false);
 }
 

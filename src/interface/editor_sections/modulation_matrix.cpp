@@ -14,6 +14,7 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "oto_ui.h"
 #include "modulation_matrix.h"
 
 #include "bar_renderer.h"
@@ -49,10 +50,9 @@ namespace {
   const std::string kNoConnectionString = "-";
   const SubMenu kDestinationSubMenuPrefixes[] = {
     { "", "" },
-    { "osc_1_", "Oscillator 1", true },
-    { "osc_2_", "Oscillator 2", true },
-    { "osc_3_", "Oscillator 3", true },
-    { "sample_", "Sample" },
+    { "sample_", "Sample A" },
+    { "layer2_", "Sample B" },
+    { "layer3_", "Sample C" },
     { "filter_1_", "Filter 1", true },
     { "filter_2_", "Filter 2", true },
     { "filter_fx_", "Filter FX", true },
@@ -740,19 +740,19 @@ void ModulationMatrix::paintBackground(Graphics& g) {
   Font regular = Fonts::instance()->proportional_light().withPointHeight(title_width * 0.4f);
   Font sorted = Fonts::instance()->proportional_regular().withPointHeight(title_width * 0.4f);
   g.setFont(sort_column_ == kNumber ? sorted : regular);
-  g.drawText("#", 0, 0, row_height, title_width, Justification::centred);
+  otoUi::draw(g, "#", 0, 0, row_height, title_width, Justification::centred);
   g.setFont(sort_column_ == kSource ? sorted : regular);
-  g.drawText("SOURCE", row_height, 0, bipolar_x - row_height, title_width, Justification::centred);
+  otoUi::draw(g, "SOURCE", row_height, 0, bipolar_x - row_height, title_width, Justification::centred);
   g.setFont(sort_column_ == kBipolar ? sorted : regular);
-  g.drawText("BIPOLAR", bipolar_x, 0, stereo_x - bipolar_x, title_width, Justification::centred);
+  otoUi::draw(g, "BIPOLAR", bipolar_x, 0, stereo_x - bipolar_x, title_width, Justification::centred);
   g.setFont(sort_column_ == kStereo ? sorted : regular);
-  g.drawText("STEREO", stereo_x, 0, morph_x - stereo_x, title_width, Justification::centred);
+  otoUi::draw(g, "STEREO", stereo_x, 0, morph_x - stereo_x, title_width, Justification::centred);
   g.setFont(sort_column_ == kMorph ? sorted : regular);
-  g.drawText("MORPH", morph_x, 0, amount_x - morph_x, title_width, Justification::centred);
+  otoUi::draw(g, "MORPH", morph_x, 0, amount_x - morph_x, title_width, Justification::centred);
   g.setFont(sort_column_ == kAmount ? sorted : regular);
-  g.drawText("AMOUNT", amount_x, 0, destination_x - amount_x, title_width, Justification::centred);
+  otoUi::draw(g, "AMOUNT", amount_x, 0, destination_x - amount_x, title_width, Justification::centred);
   g.setFont(sort_column_ == kDestination ? sorted : regular);
-  g.drawText("DESTINATION", destination_x - 0.5f * x_padding, 0,
+  otoUi::draw(g, "DESTINATION", destination_x - 0.5f * x_padding, 0,
              getWidth() - destination_x + 0.5f * x_padding, title_width, Justification::centred);
 
   int rounding = findValue(Skin::kBodyRounding);
@@ -794,7 +794,7 @@ void ModulationMatrix::paintBackground(Graphics& g) {
   int grid_size_width = std::max(1, grid_size_y_->getRight() - grid_label_x);
   setLabelFont(g);
   g.setColour(findColour(Skin::kBodyText, true));
-  g.drawText("-", grid_label_x, grid_size_x_->getY(), grid_size_width, grid_size_x_->getHeight(),
+  otoUi::draw(g, "-", grid_label_x, grid_size_x_->getY(), grid_size_width, grid_size_x_->getHeight(),
              Justification::centred, false);
 
   checkNumModulationsShown();

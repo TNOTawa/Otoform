@@ -53,6 +53,15 @@
 #include "../utility/juce_FakeMouseMoveGenerator.h"
 #include <juce_audio_processors/format_types/juce_LegacyAudioParameter.cpp>
 #include <juce_audio_processors/format_types/juce_VST3Common.h>
+#if defined(OTOFORM_HOST)
+#include "oto_host.h"
+// REAPER's public VST3 host interface (reaper-sdk/sdk/reaper_vst3_interfaces.h).
+struct OtoReaperHost : Steinberg::FUnknown {
+    virtual void* PLUGIN_API getReaperApi(const char*) = 0;
+    virtual void* PLUGIN_API getReaperParent(Steinberg::uint32) = 0;
+    virtual void* PLUGIN_API reaperExtended(Steinberg::uint32,void*,void*,void*) = 0;
+};
+#endif
 
 #ifndef JUCE_VST3_CAN_REPLACE_VST2
  #define JUCE_VST3_CAN_REPLACE_VST2 1
@@ -1760,6 +1769,17 @@ public:
         if (host != hostContext)
             host.loadFrom (hostContext);
 
+        #if defined(OTOFORM_HOST)
+        if (auto* client = dynamic_cast<oto::HostClient*>(pluginInstance)) {
+            const Steinberg::FUID id(0x79655E36,0x77EE4267,0xA573FEF7,0x4912C27C);
+            OtoReaperHost* ext = nullptr;
+            if (host.get() && host->queryInterface(id,reinterpret_cast<void**>(&ext))==Steinberg::kResultOk && ext) {
+                otoHost = ComSmartPtr<OtoReaperHost>(ext,false);
+                client->attachHost([](void* h,const char* name) { return static_cast<OtoReaperHost*>(h)->getReaperApi(name); },
+                                   [](void* h,int index) { return static_cast<OtoReaperHost*>(h)->getReaperParent(index); },ext);
+            }
+        }
+        #endif
         processContext.sampleRate = processSetup.sampleRate;
         preparePlugin (processSetup.sampleRate, (int) processSetup.maxSamplesPerBlock);
 
@@ -2919,6 +2939,9 @@ private:
     std::atomic<int> refCount { 1 };
 
     AudioProcessor* pluginInstance;
+    #if defined(OTOFORM_HOST)
+    ComSmartPtr<OtoReaperHost> otoHost;
+    #endif
     ComSmartPtr<Vst::IHostApplication> host;
     ComSmartPtr<JuceAudioProcessor> comPluginInstance;
     ComSmartPtr<JuceVST3EditController> juceVST3EditController;

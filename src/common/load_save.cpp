@@ -100,6 +100,9 @@ json LoadSave::stateToJson(SynthBase* synth, const CriticalSection& critical_sec
   vital::Sample* sample = synth->getSample();
   if (sample)
     settings_data["sample"] = sample->stateToJson();
+  for (int i=1; i<3; ++i)
+    if (auto* layer = synth->getSample(i))
+      settings_data["layer" + std::to_string(i+1)] = layer->stateToJson();
 
   json modulations;
   vital::ModulationConnectionBank& modulation_bank = synth->getModulationBank();
@@ -1031,8 +1034,8 @@ bool LoadSave::jsonToState(SynthBase* synth, std::map<std::string, String>& save
   if (compare_feature_versions > 0)
     return false;
   
-  int compare_versions = compareVersionStrings(version, ProjectInfo::versionString);
-  if (compare_versions < 0 || data["settings"].count("sub_octave"))
+  // Otoform 0.1.x uses a separate sample format, unrelated to early upstream versions.
+  if (data["settings"].count("sub_octave"))
     data = updateFromOldVersion(data);
   
   json settings = data["settings"];
@@ -1044,7 +1047,13 @@ bool LoadSave::jsonToState(SynthBase* synth, std::map<std::string, String>& save
   loadControls(synth, settings);
   loadModulations(synth, modulations);
   loadSample(synth, sample);
-  loadWavetables(synth, wavetables);
+  for (int i=1; i<3; ++i) {
+    std::string key = "layer" + std::to_string(i+1);
+    if (auto* layer = synth->getSample(i)) {
+      if (settings.count(key)) layer->jsonToState(settings[key]);
+      else layer->init();
+    }
+  }
   loadLfos(synth, lfos);
   loadSaveState(save_info, data);
   synth->checkOversampling();
@@ -1129,7 +1138,7 @@ std::string LoadSave::getLicense(json data) {
 File LoadSave::getConfigFile() {
 #if defined(JUCE_DATA_STRUCTURES_H_INCLUDED)
   PropertiesFile::Options config_options;
-  config_options.applicationName = "Vial";
+  config_options.applicationName = "Otoform";
   config_options.osxLibrarySubFolder = "Application Support";
   config_options.filenameSuffix = "config";
 
@@ -1165,7 +1174,7 @@ void LoadSave::writeErrorLog(String error_log) {
 File LoadSave::getFavoritesFile() {
 #if defined(JUCE_DATA_STRUCTURES_H_INCLUDED)
   PropertiesFile::Options config_options;
-  config_options.applicationName = "Vial";
+  config_options.applicationName = "Otoform";
   config_options.osxLibrarySubFolder = "Application Support";
   config_options.filenameSuffix = "favorites";
 
@@ -1184,7 +1193,7 @@ File LoadSave::getFavoritesFile() {
 File LoadSave::getDefaultSkin() {
 #if defined(JUCE_DATA_STRUCTURES_H_INCLUDED)
   PropertiesFile::Options config_options;
-  config_options.applicationName = "Vial";
+  config_options.applicationName = "Otoform";
   config_options.osxLibrarySubFolder = "Application Support";
   config_options.filenameSuffix = "skin";
 
@@ -1745,14 +1754,14 @@ File LoadSave::getDataDirectory() {
   String xdg_data_home = SystemStats::getEnvironmentVariable ("XDG_DATA_HOME", {});
 
   if (!xdg_data_home.trim().isEmpty())
-    directory = File(xdg_data_home).getChildFile("vial");
+    directory = File(xdg_data_home).getChildFile("otoform");
 
 #elif defined(__APPLE__)
   File home_directory = File::getSpecialLocation(File::userHomeDirectory);
-  File directory = home_directory.getChildFile("Music").getChildFile("Vial");
+  File directory = home_directory.getChildFile("Music").getChildFile("Otoform");
 #else
   File documents_dir = File::getSpecialLocation(File::userDocumentsDirectory);
-  File directory = documents_dir.getChildFile("Vial");
+  File directory = documents_dir.getChildFile("Otoform");
 #endif
 
   return directory;

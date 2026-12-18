@@ -231,6 +231,8 @@ void MidiManager::processMidiMessage(const MidiMessage& midi_message, int sample
 
   int channel = midi_message.getChannel() - 1;
   MidiMainType type = static_cast<MidiMainType>(midi_message.getRawData()[0] & 0xf0);
+  // Channel 16 carries silent overlapping Otoform pitch gestures.
+  if (channel==15 && (type==kNoteOn || type==kNoteOff)) return;
   switch (type) {
     case kProgramChange:
       return;

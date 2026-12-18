@@ -1,0 +1,9 @@
+#pragma once
+#include "JuceHeader.h"
+
+namespace otoUi {
+  inline std::unique_ptr<juce::Drawable> createLogo() {
+    static constexpr char artwork[]=R"otoform(@OTOFORM_SVG@)otoform";
+    return juce::Drawable::createFromImageData(artwork,sizeof(artwork)-1);
+  }
+}

@@ -14,6 +14,7 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "oto_ui.h"
 #include "text_look_and_feel.h"
 
 #include "skin.h"
@@ -52,7 +53,7 @@ void TextLookAndFeel::drawRotarySlider(Graphics& g, int x, int y, int width, int
 
   g.setColour(text_color);
   g.setFont(Fonts::instance()->proportional_light().withPointHeight(font_size));
-  g.drawText(text, x, y + std::round(offset), width, height, Justification::centred, false);
+  otoUi::draw(g, text, x, y + std::round(offset), width, height, Justification::centred, false);
 }
 
 void TextLookAndFeel::drawToggleButton(Graphics& g, ToggleButton& button, bool hover, bool is_down) {
@@ -105,7 +106,7 @@ void TextLookAndFeel::drawToggleButton(Graphics& g, ToggleButton& button, bool h
     g.fillRoundedRectangle(button.getLocalBounds().toFloat(), rounding);
   else {
     g.setFont(Fonts::instance()->monospace().withPointHeight(font_size));
-    g.drawText(text, 0, 0, button.getWidth(), button.getHeight(), Justification::centred);
+    otoUi::draw(g, text, 0, 0, button.getWidth(), button.getHeight(), Justification::centred);
   }
 }
 

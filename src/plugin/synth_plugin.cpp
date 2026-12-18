@@ -127,6 +127,7 @@ const String SynthPlugin::getProgramName(int index) {
 }
 
 void SynthPlugin::prepareToPlay(double sample_rate, int buffer_size) {
+  syncProjectNotes();
   engine_->setSampleRate(sample_rate);
   engine_->updateAllModulationSwitches();
   midi_manager_->setSampleRate(sample_rate);
@@ -165,6 +166,11 @@ void SynthPlugin::processBlock(AudioSampleBuffer& buffer, MidiBuffer& midi_messa
   for (int sample_offset = 0; sample_offset < total_samples;) {
     int num_samples = std::min<int>(total_samples - sample_offset, vital::kMaxBufferSize);
 
+    auto& offsets=getSample()->slides;
+    offsets.fill(0);
+    if (position_info_.isPlaying)
+      slidesAt(position_info_.timeInSeconds + sample_offset*sample_time, offsets);
+    for (int i=1;i<3;++i) getSample(i)->slides=offsets;
     engine_->correctToTime(last_seconds_time_);
     processMidi(midi_messages, sample_offset, sample_offset + num_samples);
     processAudio(&buffer, num_channels, num_samples, sample_offset);
@@ -212,6 +218,7 @@ void SynthPlugin::setStateInformation(const void* data, int size_in_bytes) {
     std::string error = "There was an error open the preset. Preset file is corrupted.";
     AlertWindow::showNativeDialogBox("Error opening preset", error, false);
   }
+  syncProjectNotes();
   pauseProcessing(false);
 
   SynthGuiInterface* editor = getGuiInterface();

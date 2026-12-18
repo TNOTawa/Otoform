@@ -14,6 +14,7 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "oto_ui.h"
 #include "drag_drop_effect_order.h"
 
 #include "skin.h"
@@ -94,7 +95,7 @@ void DraggableEffect::paint(Graphics& g) {
   tokens.addTokens(getName(), "_", "");
   String text = tokens[0];
   text = text.substring(0, 1).toUpperCase() + text.substring(1);
-  g.drawText(text, text_x, 0, getWidth() - text_x, getHeight(), Justification::centredLeft, true);
+  otoUi::draw(g, text, text_x, 0, getWidth() - text_x, getHeight(), Justification::centredLeft, true);
 
   float icon_width = kIconSize * getHeight();
   float icon_x = getWidth() / 2.0f + (getWidth() / 2.0f - icon_width) / 2.0f;

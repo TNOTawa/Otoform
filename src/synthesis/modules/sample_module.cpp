@@ -20,24 +20,44 @@
 
 namespace vital {
 
-  SampleModule::SampleModule() : SynthModule(kNumInputs, kNumOutputs), on_(nullptr) {
+  SampleModule::SampleModule(int index) : SynthModule(kNumInputs, kNumOutputs), on_(nullptr) {
+    prefix_ = index == 0 ? "sample_" : "layer" + std::to_string(index+1) + "_";
     sampler_ = new SampleSource();
-    was_on_ = std::make_shared<bool>(true);
   }
 
   void SampleModule::init() {
-    on_ = createBaseControl("sample_on");
-    Value* random_phase = createBaseControl("sample_random_phase");
-    Value* loop = createBaseControl("sample_loop");
-    Value* bounce = createBaseControl("sample_bounce");
-    Value* keytrack = createBaseControl("sample_keytrack");
-    Value* transpose_quantize = createBaseControl("sample_transpose_quantize");
-    Output* transpose = createPolyModControl("sample_transpose");
-    Output* tune = createPolyModControl("sample_tune");
-    Output* level = createPolyModControl("sample_level", true, true);
-    Output* pan = createPolyModControl("sample_pan");
+    on_ = createBaseControl(prefix_ + "on");
+    Value* random_phase = createBaseControl(prefix_ + "random_phase");
+    Value* loop = createBaseControl(prefix_ + "loop");
+    Value* bounce = createBaseControl(prefix_ + "bounce");
+    Value* keytrack = createBaseControl(prefix_ + "keytrack");
+    Value* transpose_quantize = createBaseControl(prefix_ + "transpose_quantize");
+    Output* transpose = createPolyModControl(prefix_ + "transpose");
+    Output* tune = createPolyModControl(prefix_ + "tune");
+    Output* level = createPolyModControl(prefix_ + "level", true, true);
+    Output* pan = createPolyModControl(prefix_ + "pan");
+
+    sampler_->plug(createPolyModControl(prefix_ + "start"), SampleSource::kStart);
+    sampler_->plug(createPolyModControl(prefix_ + "end"), SampleSource::kEnd);
+    sampler_->plug(createPolyModControl(prefix_ + "position"), SampleSource::kPosition);
+    sampler_->plug(createPolyModControl(prefix_ + "speed"), SampleSource::kSpeed);
+    sampler_->plug(createPolyModControl(prefix_ + "crossfade"), SampleSource::kCrossfade);
+    sampler_->plug(createPolyModControl(prefix_ + "loop_start"), SampleSource::kLoopStart);
+    sampler_->plug(createPolyModControl(prefix_ + "loop_length"), SampleSource::kLoopLength);
+    sampler_->plug(createPolyModControl(prefix_ + "root"), SampleSource::kRoot);
+    sampler_->plug(createPolyModControl(prefix_ + "flatten"), SampleSource::kFlatten);
+    sampler_->plug(createPolyModControl(prefix_ + "enhance"), SampleSource::kEnhance);
+    sampler_->plug(createPolyModControl(prefix_ + "formant"), SampleSource::kFormant);
+    sampler_->plug(createPolyModControl(prefix_ + "noise"), SampleSource::kNoise);
+    sampler_->plug(createPolyModControl(prefix_ + "voices"), SampleSource::kVoices);
+    sampler_->plug(createPolyModControl(prefix_ + "detune"), SampleSource::kDetune);
+    sampler_->plug(createPolyModControl(prefix_ + "width"), SampleSource::kWidth);
+    sampler_->plug(createBaseControl(prefix_ + "reverse"), SampleSource::kReverse);
+    sampler_->plug(createBaseControl(prefix_ + "stretch"), SampleSource::kStretch);
+    sampler_->plug(createBaseControl(prefix_ + "preserve"), SampleSource::kPreserve);
 
     sampler_->useInput(input(kReset), SampleSource::kReset);
+    sampler_->useInput(input(kOriginalKey), SampleSource::kOriginalKey);
     sampler_->useInput(input(kMidi), SampleSource::kMidi);
     sampler_->useInput(input(kNoteCount), SampleSource::kNoteCount);
     sampler_->plug(random_phase, SampleSource::kRandomPhase);
@@ -61,12 +81,11 @@ namespace vital {
 
     if (on)
       SynthModule::process(num_samples);
-    else if (*was_on_) {
+    else {
       output(kRaw)->clearBuffer();
       output(kLevelled)->clearBuffer();
       getPhaseOutput()->buffer[0] = 0.0f;
     }
 
-    *was_on_ = on;
   }
 } // namespace vital

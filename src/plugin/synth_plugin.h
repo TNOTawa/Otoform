@@ -20,14 +20,16 @@
 
 #include "synth_base.h"
 #include "value_bridge.h"
+#include "oto_reaper.h"
 
 class ValueBridge;
 
-class SynthPlugin : public SynthBase, public AudioProcessor, public ValueBridge::Listener {
+class SynthPlugin : public SynthBase, public AudioProcessor, public ValueBridge::Listener, public oto::Reaper {
   public:
     static constexpr int kSetProgramWaitMilliseconds = 500;
 
     SynthPlugin();
+    String captureItem(int layer) override { return readItem(*getSample(layer)); }
     virtual ~SynthPlugin();
 
     SynthGuiInterface* getGuiInterface() override;

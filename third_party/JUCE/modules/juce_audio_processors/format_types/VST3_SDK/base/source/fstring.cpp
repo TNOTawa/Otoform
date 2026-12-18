@@ -222,7 +222,9 @@ static bool fromCFStringRef (Steinberg::char8* dest, Steinberg::int32 destSize, 
 #define stricmp _stricmp
 #define strnicmp _strnicmp
 #define snprintf _snprintf
+#if !defined(__MINGW32__)
 #define vsnprintf _vsnprintf
+#endif
 #define snwprintf _snwprintf
 #define vsnwprintf _vsnwprintf
 

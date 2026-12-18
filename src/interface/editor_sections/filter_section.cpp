@@ -209,32 +209,32 @@ FilterSection::FilterSection(int index, const vital::output_map& mono_modulation
 
   cutoff_->setExtraModulationTarget(filter_response_.get());
 
-  osc1_input_ = std::make_unique<OpenGlToggleButton>("OSC1");
+  osc1_input_ = std::make_unique<OpenGlToggleButton>("A");
   addAndMakeVisible(osc1_input_.get());
   addOpenGlComponent(osc1_input_->getGlComponent());
   osc1_input_->addListener(this);
-  osc1_input_->setText("OSC1");
+  osc1_input_->setText("A");
   osc1_input_->setLookAndFeel(TextLookAndFeel::instance());
 
-  osc2_input_ = std::make_unique<OpenGlToggleButton>("OSC2");
+  osc2_input_ = std::make_unique<OpenGlToggleButton>("B");
   addAndMakeVisible(osc2_input_.get());
   addOpenGlComponent(osc2_input_->getGlComponent());
   osc2_input_->addListener(this);
-  osc2_input_->setText("OSC2");
+  osc2_input_->setText("B");
   osc2_input_->setLookAndFeel(TextLookAndFeel::instance());
 
-  osc3_input_ = std::make_unique<OpenGlToggleButton>("OSC3");
+  osc3_input_ = std::make_unique<OpenGlToggleButton>("C");
   addAndMakeVisible(osc3_input_.get());
   addOpenGlComponent(osc3_input_->getGlComponent());
   osc3_input_->addListener(this);
-  osc3_input_->setText("OSC3");
+  osc3_input_->setText("C");
   osc3_input_->setLookAndFeel(TextLookAndFeel::instance());
 
   sample_input_ = std::make_unique<OpenGlToggleButton>("SMP");
   addAndMakeVisible(sample_input_.get());
   addOpenGlComponent(sample_input_->getGlComponent());
   sample_input_->addListener(this);
-  sample_input_->setText("SMP");
+  sample_input_->setVisible(false);
   sample_input_->setLookAndFeel(TextLookAndFeel::instance());
 
   filter_input_ = std::make_unique<SynthButton>("filter_" + number + "_filter_input");

@@ -15,173 +15,302 @@
  */
 
 #include "sample_viewer.h"
+#include "oto_ui.h"
+#include "synth_strings.h"
 
-#include "skin.h"
-#include "synth_gui_interface.h"
-
-SampleViewer::SampleViewer() : OpenGlLineRenderer(kResolution), bottom_(kResolution),
-                               dragging_overlay_(Shaders::kColorFragment) {
-  addAndMakeVisible(bottom_);
-  animate_ = false;
-  active_ = true;
-  sample_phase_output_ = nullptr;
-  last_phase_ = 0.0f;
-  sample_ = nullptr;
-  dragging_audio_file_ = false;
-  addBottomRoundedCorners();
-
-  dragging_overlay_.setTargetComponent(this);
-                                 
-  setFill(true);
-  bottom_.setFill(true);
-  setLineWidth(2.0f);
-  bottom_.setLineWidth(2.0f);
+SampleViewer::SampleViewer() : OpenGlImageComponent("Otoform sample") {
+  setInterceptsMouseClicks(true,false);
+  startTimerHz(20);
 }
 
-SampleViewer::~SampleViewer() { }
-
-void SampleViewer::audioFileLoaded(const File& file) {
-  for (Listener* listener : listeners_)
-    listener->sampleLoaded(file);
-  
-  setLinePositions();
+void SampleViewer::refresh() {
+  cache_=Image();
+  message.clear();
+  redrawImage(true);
 }
 
-void SampleViewer::repaintAudio() {
-  dragging_audio_file_ = false;
-  setLinePositions();
-}
-
-void SampleViewer::setLinePositions() {
-  if (sample_ == nullptr)
-    return;
-
-  double sample_length = sample_->originalLength();
-  const vital::mono_float* buffer = sample_->buffer();
-  float center = getHeight() / 2.0f;
-  for (int i = 0; i < kResolution; ++i) {
-    int start_index = std::min<int>(sample_length * i / kResolution, sample_length);
-    int end_index = std::min<int>((sample_length * (i + 1) + kResolution - 1) / kResolution, sample_length);
-    float max = buffer[start_index];
-    for (int i = start_index + 1; i < end_index; ++i)
-      max = std::max(max, buffer[i]);
-    setYAt(i, center - max * center);
-    bottom_.setYAt(i, center + max * center);
+void SampleViewer::timerCallback() {
+  if (!sample_ || !isShowing()) return;
+  auto c=sample_->snapshot();
+  float p=sample_->position.load();
+  if (source_!=c.get() || last_position_!=p) {
+    last_position_=p;
+    redrawImage(true);
   }
 }
 
-std::string SampleViewer::getName() {
-  if (sample_)
-    return sample_->getName();
-  return "";
-}
-
-void SampleViewer::resized() {
-  bottom_.setBounds(getLocalBounds());
-  dragging_overlay_.setColor(findColour(Skin::kOverlayScreen, true));
-
-  for (int i = 0; i < kResolution; ++i) {
-    float t = i / (kResolution - 1.0f);
-    setXAt(i, getWidth() * t);
-    bottom_.setXAt(i, getWidth() * t);
-  }
-
-  if (sample_phase_output_ == nullptr) {
-    SynthGuiInterface* parent = findParentComponentOfClass<SynthGuiInterface>();
-    if (parent)
-      sample_phase_output_ = parent->getSynth()->getStatusOutput("sample_phase");
-  }
-
-  OpenGlLineRenderer::resized();
-  setLinePositions();
-}
-
-void SampleViewer::render(OpenGlWrapper& open_gl, bool animate) {
-  animate_ = animate;
-
-  float boost_amount = findValue(Skin::kWidgetLineBoost);
-  float fill_boost_amount = findValue(Skin::kWidgetFillBoost);
-  setBoostAmount(boost_amount);
-  bottom_.setBoostAmount(boost_amount);
-  setFillBoostAmount(fill_boost_amount);
-  bottom_.setFillBoostAmount(fill_boost_amount);
-  
-  if (sample_ == nullptr)
+void SampleViewer::drawBackdrop(const oto::Clip& clip, int w, int h) {
+  cache_=Image(Image::RGB,w,h,true);
+  Graphics g(cache_);
+  const auto background=findColour(Skin::kWidgetBackground,true);
+  const auto primary=findColour(Skin::kWidgetPrimary1,true);
+  const auto secondary=findColour(Skin::kWidgetPrimary2,true);
+  g.fillAll(background);
+  g.setColour(findColour(Skin::kWidgetCenterLine,true).withAlpha(.3f));
+  for (int i=1;i<8;++i) g.drawVerticalLine(w*i/8,0,h);
+  g.drawHorizontalLine(h/2,0,w);
+  if (!clip.size()) return;
+  if (!spectrum) {
+    ColourGradient fill(primary.withAlpha(.95f),0,0,secondary.withAlpha(.72f),0,float(h),false);
+    fill.addColour(.5,primary.withAlpha(.72f));
+    g.setGradientFill(fill);
+    for (int x=0;x<w;++x) {
+      int i=int(int64_t(x)*clip.size()/w);
+      int end=std::min(clip.size(),int(int64_t(x+1)*clip.size()/w)+1);
+      auto range=std::minmax_element(clip.left.begin()+i,clip.left.begin()+end);
+      g.drawVerticalLine(x,h*(.5f-.47f*std::max(0.f,*range.second)),
+                         h*(.5f-.47f*std::min(0.f,*range.first))+1);
+    }
     return;
-
-  int sample_length = sample_->originalLength();
-  if (sample_phase_output_ == nullptr || sample_length == 0)
-    return;
-
-  vital::poly_float encoded_phase = sample_phase_output_->value();
-  std::pair<vital::poly_float, vital::poly_float> decoded = vital::utils::decodePhaseAndVoice(encoded_phase);
-  vital::poly_float phase = decoded.first;
-  vital::poly_float voice = decoded.second;
-
-  vital::poly_mask switch_mask = vital::poly_float::notEqual(voice, last_voice_);
-  vital::poly_float phase_reset = vital::utils::max(0.0f, phase);
-  last_phase_ = vital::utils::maskLoad(last_phase_, phase_reset, switch_mask);
-
-  if (!sample_phase_output_->isClearValue(phase) && vital::poly_float::notEqual(phase, 0.0f).anyMask() != 0) {
-    vital::poly_float phase_delta = vital::poly_float::abs(phase - last_phase_);
-    vital::poly_float decay = vital::poly_float(1.0f) - phase_delta * kSpeedDecayMult;
-    decay = vital::utils::clamp(decay, kBoostDecay, 1.0f);
-    decayBoosts(decay);
-    bottom_.decayBoosts(decay);
-
-    if (animate_) {
-      boostRange(last_phase_, phase, 0, decay);
-      bottom_.boostRange(last_phase_, phase, 0, decay);
+  }
+  // A logarithmic frequency scale keeps each octave the same height.
+  constexpr int n=4096;
+  dsp::FFT fft(12);
+  std::vector<float> buf(2*n),window(n);
+  for (int i=0;i<n;++i) window[i]=float(.5-.5*std::cos(2*oto::pi*i/n));
+  Image::BitmapData pixels(cache_,Image::BitmapData::writeOnly);
+  for (int x=0;x<w;++x) {
+    int center=int(int64_t(x)*clip.size()/w);
+    for (int i=0;i<n;++i) {
+      int k=center+i-n/2;
+      buf[i]=k<0 || k>=clip.size() ? 0 : window[i]*clip.left[k];
+    }
+    fft.performFrequencyOnlyForwardTransform(buf.data());
+    for (int y=0;y<h;++y) {
+      double k=440*oto::ratio(96.-72.*y/h-69)*n/clip.rate;
+      int i=std::clamp(int(k),0,n/2-1);
+      float a=buf[i]+(buf[i+1]-buf[i])*std::clamp(float(k-i),0.f,1.f);
+      float intensity=std::clamp((std::log10(.001f+a)+1.7f)/4.f,0.f,1.f);
+      pixels.setPixelColour(x,y,background.interpolatedWith(primary,intensity));
     }
   }
+}
+
+int SampleViewer::buttonAt(int x,int y) const {
+  if (y<0 || x<0 || x>=getWidth()) return -1;
+  if (y>=getHeight()-bar()) return x>=getWidth()*4/5 ? 8 : -1;
+  if (y>=bar()) return -1;
+  for (int i=0;i<8;++i) if (x<getWidth()*stops_[i+1]/100) return i;
+  return -1;
+}
+
+void SampleViewer::mouseMove(const MouseEvent& e) {
+  int next=buttonAt(e.x,e.y);
+  if (next!=hover_) {
+    hover_=next;
+    setMouseCursor(hover_>=0 ? MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
+    redrawImage(true);
+  }
+}
+
+void SampleViewer::mouseExit(const MouseEvent&) {
+  hover_=-1;
+  redrawImage(true);
+}
+
+void SampleViewer::paintToImage(Graphics& g) {
+  int w=getWidth(), h=getHeight(), t=bar(), height=h-2*t;
+  if (height<=0 || !sample_ || !value) return;
+  auto saved=sample_->snapshot();
+  const auto& clip=editing_ ? *editing_ : *saved;
+  if (!cache_.isValid() || source_!=saved.get() || cache_.getWidth()!=w || cache_.getHeight()!=height)
+    drawBackdrop(clip,w,height);
+  source_=saved.get();
+  const auto primary=findColour(Skin::kWidgetPrimary1,true);
+  auto accent=findColour(Skin::kWidgetSecondary1,true);
+  const auto ink=findColour(Skin::kBodyText,true);
+  const auto surface=findColour(Skin::kBody,true);
+  const auto well=findColour(Skin::kWidgetBackground,true);
+  const auto field=findColour(Skin::kTextComponentBackground,true);
+  const auto highlight=findColour(Skin::kLightenScreen,true);
+  const float corner=std::max(1.f,findValue(Skin::kWidgetRoundedCorner));
+  const float radius=std::max(1.f,findValue(Skin::kLabelBackgroundRounding));
+  if (accent.getPerceivedBrightness()<.35f) accent=ink;
+  auto font=Fonts::instance()->proportional_regular().withPointHeight(t*.43f);
+  g.fillAll(surface);
+  g.setFont(font);
+  StringArray labels={"A","B","C","GET ITEM","OPEN",spectrum?"WAVE":"F0 EDIT","REDETECT","PLAY"};
+  int tabs=w*stops_[3]/100;
+  g.setColour(field);
+  g.fillRoundedRectangle(0.f,0.f,float(tabs-3),float(t-3),radius);
+  for (int i=0;i<8;++i) {
+    int x=w*stops_[i]/100, width=w*stops_[i+1]/100-x;
+    bool selected=i==layer || (i==5 && spectrum) || (i==7 && pressed_==7);
+    if (i>=3) {
+      g.setColour(field);
+      g.fillRoundedRectangle(float(x+1),0.f,float(width-3),float(t-3),radius);
+    }
+    if (hover_==i || pressed_==i) {
+      g.setColour(highlight.withAlpha(pressed_==i?.18f:.09f));
+      g.fillRoundedRectangle(float(x+1),0.f,float(width-3),float(t-3),radius);
+    }
+    if (selected) {
+      g.setColour(primary);
+      g.fillRect(x+2,0,width-5,std::max(1,t/13));
+    }
+    auto label=otoUi::tr(labels[i]);
+    g.setFont(otoUi::fontFor(label,font));
+    g.setColour(selected ? primary : ink);
+    g.drawFittedText(label,x+2,0,width-5,t-3,Justification::centred,1);
+  }
+  g.saveState();
+  Path mask;
+  mask.addRoundedRectangle(0.f,float(t),float(w),float(height),corner);
+  g.reduceClipRegion(mask);
+  g.drawImageAt(cache_,0,t);
+  if (!clip.size()) {
+    g.setColour(ink.withAlpha(.78f));
+    g.setFont(Fonts::instance()->proportional_light().withPointHeight(t*.54f));
+    otoUi::draw(g,"Drop audio here",0,t,w,height,Justification::centred);
+  }
   else {
-    decayBoosts(kBoostDecay);
-    bottom_.decayBoosts(kBoostDecay);
+    float start=w*std::min(value(0),value(1)), end=w*std::max(value(0),value(1));
+    g.setColour(well.withAlpha(.74f));
+    g.fillRect(0,t,int(start),height);
+    g.fillRect(int(end),t,w-int(end),height);
+    if (looping) {
+      float x=std::clamp(value(4)*w,start,end);
+      float right=std::min(end,x+w*value(5));
+      float fade=std::min(.5f*(right-x),value(18)*.001f*clip.rate*w/clip.size());
+      g.setColour(accent.withAlpha(.10f));
+      g.fillRect(x,float(t),right-x,float(height));
+      for (int side : {0,1}) {
+        float edge=side ? right : x;
+        float sign=side ? -1.f : 1.f;
+        g.setColour(accent.withAlpha(.78f));
+        g.drawVerticalLine(std::clamp(int(edge),0,w-1),t,h-t);
+        if (fade<.5f) continue;
+        Path ramp;
+        ramp.startNewSubPath(edge,float(h-t-1));
+        for (int i=1;i<=32;++i) {
+          float u=i/32.f;
+          float mix=.5f-.5f*std::cos(float(oto::pi)*u);
+          ramp.lineTo(edge+sign*u*fade,h-t-1-mix*(height-2));
+        }
+        g.setColour(accent);
+        g.strokePath(ramp,PathStrokeType(1.5f));
+        ramp.lineTo(edge,float(t));
+        ramp.closeSubPath();
+        g.setColour(accent.withAlpha(.18f));
+        g.fillPath(ramp);
+      }
+    }
+    if (spectrum) {
+      g.setFont(Fonts::instance()->monospace().withPointHeight(t*.35f));
+      for (int octave=1;octave<=6;++octave) {
+        int y=t+height*(7-octave)/6;
+        g.setColour(ink.withAlpha(.2f));
+        g.drawHorizontalLine(y,0,w);
+        g.setColour(ink);
+        g.drawText("C"+String(octave),4,y-t/2,30,t/2,Justification::centredLeft);
+      }
+      g.setColour(accent);
+      Path curve;
+      bool connected=false;
+      for (int i=0;i<int(clip.frames.size());++i) {
+        float f=clip.frames[i].note;
+        float x=float(i*clip.hop)/clip.size()*w, y=t+(96.f-f)*height/72.f;
+        if (f<24 || f>96) { connected=false; continue; }
+        if (connected) curve.lineTo(x,y);
+        else curve.startNewSubPath(x,y);
+        connected=true;
+      }
+      g.setColour(well);
+      g.strokePath(curve,PathStrokeType(4.f));
+      g.setColour(accent);
+      g.strokePath(curve,PathStrokeType(2.f));
+    }
+    g.setColour(primary);
+    for (float x : {start,end}) g.fillRect(std::clamp(int(x),0,w-2),t,2,height);
+    float position=sample_->position.load();
+    if (position>=0) {
+      g.setColour(ink);
+      g.drawVerticalLine(int(position*w),t,h-t);
+    }
   }
-
-  last_phase_ = phase;
-  last_voice_ = voice;
-
-  float fill_fade = 0.0f;
-  if (parent_)
-    fill_fade = parent_->findValue(Skin::kWidgetFillFade);
-
-  Colour line, fill;
-  if (isActive()) {
-    line = findColour(Skin::kWidgetPrimary2, true);
-    fill = findColour(Skin::kWidgetSecondary2, true);
+  g.restoreState();
+  auto small=Fonts::instance()->proportional_regular().withPointHeight(t*.40f);
+  // Keep arbitrary filenames out of the translation dictionary.
+  String title=message.isEmpty() ? String::fromUTF8(sample_->getName().c_str()) : otoUi::tr(message);
+  String details;
+  if (clip.size() && message.isEmpty()) {
+    details=String(1000.*clip.size()/clip.rate,0)+" ms    "+String(440.*oto::ratio(value(6)-69),1)+" Hz";
+    if (looping) details+="    "+otoUi::tr("X-FADE")+" "+String(value(18),1)+" ms";
   }
-  else {
-    line = findColour(Skin::kWidgetPrimaryDisabled, true);
-    fill = findColour(Skin::kWidgetSecondaryDisabled, true);
-  }
+  auto infoFont=otoUi::fontFor(details,small);
+  int edge=w*4/5;
+  int infoWidth=std::min(w*2/5,infoFont.getStringWidth(details)+12);
+  g.setFont(otoUi::fontFor(title,small));
+  g.setColour(message.isEmpty()?ink:accent);
+  g.drawText(title,5,h-t,edge-infoWidth-10,t,Justification::centredLeft,true);
+  g.setFont(infoFont);
+  g.setColour(ink.withAlpha(.8f));
+  g.drawFittedText(details,edge-infoWidth,h-t,infoWidth-8,t,Justification::centredRight,1);
+  g.setColour(hover_==8 ? field.brighter(.12f) : field);
+  g.fillRoundedRectangle(float(edge),float(h-t+3),float(w-edge),float(t-4),radius);
+  g.setColour(ink);
+  g.setFont(small);
+  otoUi::draw(g,strings::kDestinationNames[route],edge,h-t+2,w/5,t-3,Justification::centred);
+}
 
-  setColor(line);
-  bottom_.setColor(line);
-  setFillColors(fill.withMultipliedAlpha(1.0f - fill_fade), fill);
-  bottom_.setFillColors(fill.withMultipliedAlpha(1.0f - fill_fade), fill);
-  
-  drawLines(open_gl, false);
-  bottom_.drawLines(open_gl, false);
-
-  if (isActive()) {
-    line = findColour(Skin::kWidgetPrimary1, true);
-    fill = findColour(Skin::kWidgetSecondary1, true);
+void SampleViewer::mouseDown(const MouseEvent& e) {
+  if (!sample_) return;
+  float x=float(e.x)/getWidth();
+  message.clear();
+  pressed_=buttonAt(e.x,e.y);
+  if (pressed_>=0) {
+    if (pressed_==5) { spectrum=!spectrum; refresh(); }
+    else action(pressed_);
+    redrawImage(true);
+    return;
   }
-  else {
-    line = findColour(Skin::kWidgetPrimaryDisabled, true);
-    fill = findColour(Skin::kWidgetSecondaryDisabled, true);
+  if (e.y>=getHeight()-bar()) return;
+  if (!sample_->snapshot()->size()) return;
+  if (spectrum) {
+    editing_=std::make_shared<oto::Clip>(*sample_->snapshot());
+    previous_=-1;
   }
-  
-  setColor(line);
-  bottom_.setColor(line);
-  setFillColors(fill.withMultipliedAlpha(1.0f - fill_fade), fill);
-  bottom_.setFillColors(fill.withMultipliedAlpha(1.0f - fill_fade), fill);
-  
-  drawLines(open_gl, anyBoostValue());
-  bottom_.drawLines(open_gl, anyBoostValue());
+  else if (looping && (e.mods.isShiftDown() || std::min(std::abs(x-value(4)),std::abs(x-value(4)-value(5)))<.02f))
+    drag_=x<value(4)+value(5)*.5f?4:5;
+  else drag_=x<(value(0)+value(1))*.5f?0:1;
+  mouseDrag(e);
+}
 
-  if (dragging_audio_file_)
-    dragging_overlay_.render(open_gl, animate);
-  renderCorners(open_gl, animate);
+void SampleViewer::mouseDrag(const MouseEvent& e) {
+  if (!sample_) return;
+  float x=std::clamp(float(e.x)/getWidth(),0.f,1.f);
+  if (editing_ && !editing_->frames.empty()) {
+    auto& c=*editing_;
+    int i=std::clamp(int(std::round(x*c.size()/c.hop)),0,int(c.frames.size())-1);
+    float pitch=e.mods.isRightButtonDown()?0.f:std::clamp(96.f-72.f*(e.y-bar())/(getHeight()-2*bar()),24.f,96.f);
+    if (previous_>=0 && previous_!=i)
+      for (int k=std::min(i,previous_)+1;k<std::max(i,previous_);++k)
+        c.frames[k].note=pitch && previous_pitch_ ? pitch+(previous_pitch_-pitch)*(k-i)/(previous_-i) : pitch;
+    c.frames[i].note=pitch;
+    previous_=i;
+    previous_pitch_=pitch;
+    message=pitch ? String(440*oto::ratio(pitch-69),1)+" Hz" : "Unvoiced";
+  }
+  else if (drag_>=0) {
+    if (drag_==0) x=std::min(x,value(1)-.001f);
+    if (drag_==1) x=std::max(x,value(0)+.001f);
+    if (drag_==5) x-=value(4);
+    trim(drag_,x);
+  }
+  redrawImage(true);
+}
+
+void SampleViewer::mouseUp(const MouseEvent&) {
+  if (editing_) {
+    editing_->rebuild();
+    sample_->publish(editing_);
+    source_=editing_.get();
+    editing_.reset();
+    message.clear();
+    redrawImage(true);
+  }
+  drag_=-1;
+  pressed_=-1;
+  action(9);
+  redrawImage(true);
 }

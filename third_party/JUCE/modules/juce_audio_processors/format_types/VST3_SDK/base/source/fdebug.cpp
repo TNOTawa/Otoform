@@ -51,7 +51,9 @@
 #endif
 #include <intrin.h>
 #include <windows.h>
+#if !defined(__MINGW32__)
 #define vsnprintf _vsnprintf
+#endif
 #define snprintf _snprintf
 
 #elif SMTG_OS_MACOS

@@ -14,6 +14,7 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "oto_ui.h"
 #include "preset_browser.h"
 
 #include "skin.h"
@@ -120,12 +121,12 @@ void PresetList::paintBackground(Graphics& g) {
   Rectangle<float> star_bounds((star_width - star_draw_width) / 2.0f, star_y, star_draw_width, star_draw_width);
   g.fillPath(star, star.getTransformToScaleToFit(star_bounds, true));
 
-  g.drawText("Name", text_padding + star_width, 0, name_width, title_width, Justification::centredLeft);
+  otoUi::draw(g, "Name", text_padding + star_width, 0, name_width, title_width, Justification::centredLeft);
   int style_x = star_width + name_width + text_padding;
-  g.drawText("Style", style_x, 0, style_width, title_width, Justification::centredLeft);
+  otoUi::draw(g, "Style", style_x, 0, style_width, title_width, Justification::centredLeft);
   int author_x = star_width + name_width + text_padding + style_width;
-  g.drawText("Author", author_x, 0, author_width, title_width, Justification::centredLeft);
-  g.drawText("Date", getWidth() - date_width, 0, date_width - text_padding, title_width, Justification::centredRight);
+  otoUi::draw(g, "Author", author_x, 0, author_width, title_width, Justification::centredLeft);
+  otoUi::draw(g, "Date", getWidth() - date_width, 0, date_width - text_padding, title_width, Justification::centredRight);
 
   paintBorder(g);
   setWantsKeyboardFocus(true);
@@ -513,10 +514,10 @@ void PresetList::loadBrowserCache(int start_index, int end_index) {
 
     g.setColour(text_color);
     g.setFont(font);
-    g.drawText(name, name_x, 0, name_width   - 2 * text_padding, row_height, Justification::centredLeft, true);
-    g.drawText(style, style_x, 0, style_width - 2 * text_padding, row_height, Justification::centredLeft, true);
-    g.drawText(author, author_x, 0, author_width - 2 * text_padding, row_height, Justification::centredLeft, true);
-    g.drawText(date, date_x, 0, date_width - 2 * text_padding, row_height, Justification::centredRight, true);
+    otoUi::literal(g, name, name_x, 0, name_width   - 2 * text_padding, row_height, Justification::centredLeft, true);
+    otoUi::draw(g, style, style_x, 0, style_width - 2 * text_padding, row_height, Justification::centredLeft, true);
+    otoUi::literal(g, author, author_x, 0, author_width - 2 * text_padding, row_height, Justification::centredLeft, true);
+    otoUi::draw(g, date, date_x, 0, date_width - 2 * text_padding, row_height, Justification::centredRight, true);
 
     rows_[i % kNumCachedRows].setOwnImage(row_image);
   }

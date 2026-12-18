@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Otoform</title>
+  <desc id="desc">前倾的轮椅小人，轮心穿过一段 V 字形采样波。</desc>
+  <defs>
+    <linearGradient id="rider-ink" gradientUnits="userSpaceOnUse" x1="171" y1="8" x2="75" y2="239">
+      <stop stop-color="#BD9AFF"/>
+      <stop offset=".56" stop-color="#A074FF"/>
+      <stop offset="1" stop-color="#7555EF"/>
+    </linearGradient>
+    <linearGradient id="signal-ink" gradientUnits="userSpaceOnUse" x1="31" y1="139" x2="169" y2="199">
+      <stop stop-color="#50CFFF"/>
+      <stop offset="1" stop-color="#4395FF"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(7 0)">
+  <g id="rider" fill="url(#rider-ink)">
+    <circle id="head" cx="196" cy="33" r="23"/>
+    <path id="body" d="M30.35 142
+      A76 76 0 0 1 99 94.03
+      L134 63 108 49.5 81 73.5
+      A11.5 11.5 0 0 1 65.72 56.31
+      L98.5 27.17 Q105.5 21 114 25.3
+      L177 57.3 Q193.6 65.8 181 80.5
+      L153 112 H216.5 Q232 112 230.2 127.8
+      L222 202.5 A13 13 0 0 1 196.15 199.65
+      L203 137 H177 Q173 137 171.65 142 H147.17
+      A54 54 0 0 0 54.83 142 Z"/>
+    <path id="rim" d="M25.66 180
+      A76 76 0 0 0 176.34 180 H154.07
+      A54 54 0 0 1 47.93 180 Z"/>
+  </g>
+  <path id="wave-v" d="M19 161 H67 L101 206 135 161 H178"
+        fill="none" stroke="url(#signal-ink)" stroke-width="20"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

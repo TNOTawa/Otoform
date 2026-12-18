@@ -15,6 +15,7 @@
  */
 
 #include "about_section.h"
+#include "otoform_logo.h"
 #include "skin.h"
 #include "fonts.h"
 #include "load_save.h"
@@ -36,27 +37,26 @@ AboutSection::AboutSection(const String& name) : Overlay(name), body_(Shaders::k
   logo_ = std::make_unique<AppLogo>("logo");
   addOpenGlComponent(logo_.get());
 
-  name_text_ = std::make_unique<PlainTextComponent>("plugin name", "VIAL");
+  name_text_ = std::make_unique<PlainTextComponent>("plugin name", "Otoform");
   addOpenGlComponent(name_text_.get());
   name_text_->setFontType(PlainTextComponent::kRegular);
   name_text_->setTextSize(40.0f);
 
-  version_text_ = std::make_unique<PlainTextComponent>("version", String("version  ") + ProjectInfo::versionString);
+  version_text_ = std::make_unique<PlainTextComponent>("version", String("TNOTawa    /    ") + ProjectInfo::versionString);
   addOpenGlComponent(version_text_.get());
   version_text_->setFontType(PlainTextComponent::kLight);
   version_text_->setTextSize(12.0f);
 
-  check_for_updates_text_ = std::make_unique<PlainTextComponent>("Check for updates", String("Check for updates"));
-  addOpenGlComponent(check_for_updates_text_.get());
-  check_for_updates_text_->setFontType(PlainTextComponent::kLight);
-  check_for_updates_text_->setTextSize(14.0f);
-  check_for_updates_text_->setJustification(Justification::centredLeft);
-
-  check_for_updates_ = std::make_unique<OpenGlToggleButton>("");
-  check_for_updates_->setToggleState(LoadSave::shouldCheckForUpdates(), NotificationType::dontSendNotification);
-  check_for_updates_->addListener(this);
-  addAndMakeVisible(check_for_updates_.get());
-  addOpenGlComponent(check_for_updates_->getGlComponent());
+  chinese_=std::make_unique<OpenGlToggleButton>("zh");
+  english_=std::make_unique<OpenGlToggleButton>("en");
+  for (auto* b : {chinese_.get(),english_.get()}) {
+    addAndMakeVisible(b);
+    addOpenGlComponent(b->getGlComponent());
+    b->setClickingTogglesState(false);
+    b->addListener(this);
+  }
+  chinese_->setText(String::fromUTF8(u8"简体中文"));
+  english_->setText("English");
 
   size_button_extra_small_ = std::make_unique<OpenGlToggleButton>(String(100 * kMultExtraSmall) + "%");
   size_button_extra_small_->setUiButton(false);
@@ -128,7 +128,6 @@ void AboutSection::resized() {
   body_.setColor(findColour(Skin::kBody, true));
   Colour body_text = findColour(Skin::kBodyText, true);
   name_text_->setColor(body_text);
-  check_for_updates_text_->setColor(body_text);
   version_text_->setColor(body_text);
   int padding_x = size_ratio_ * kPaddingX;
   int padding_y = size_ratio_ * kPaddingY;
@@ -139,10 +138,10 @@ void AboutSection::resized() {
 
   int name_x = (kLogoWidth + kLeftLogoBuffer) * size_ratio_;
   name_text_->setBounds(info_rect.getX() + name_x, info_rect.getY() + padding_y + 40 * size_ratio_,
-                        info_rect.getWidth() - name_x - kNameRightBuffer * size_ratio_, 40 * size_ratio_);
+                        info_rect.getWidth() - name_x - padding_x, 40 * size_ratio_);
 
   version_text_->setBounds(info_rect.getX() + name_x, info_rect.getY() + padding_y + 76 * size_ratio_,
-                           info_rect.getWidth() - name_x - kNameRightBuffer * size_ratio_, 32 * size_ratio_);
+                           info_rect.getWidth() - name_x - padding_x, 32 * size_ratio_);
 
   int size_padding = 5 * size_ratio_;
   int size_start_x = info_rect.getX() + padding_x;
@@ -159,15 +158,11 @@ void AboutSection::resized() {
 
   float size_width = (size_end_x - size_start_x) * 1.0f / size_buttons.size() - size_padding;
 
-  int check_updates_height = button_height * 0.6f;
-  check_for_updates_->setBounds(info_rect.getX() + padding_x,
-                                info_rect.getY() + padding_y + 145.0f * size_ratio_,
-                                check_updates_height, check_updates_height);
-  int check_for_updates_width = 3 * size_width + 2 * size_padding;
-  check_for_updates_text_->setBounds(check_for_updates_->getRight() + size_padding, check_for_updates_->getY(),
-                                     check_for_updates_width, check_updates_height);
-
-  int size_y = check_for_updates_->getBottom() + padding_y;
+  int y=info_rect.getY()+int(133*size_ratio_);
+  int half=(info_rect.getWidth()-2*padding_x-size_padding)/2;
+  chinese_->setBounds(size_start_x,y,half,button_height);
+  english_->setBounds(size_start_x+half+size_padding,y,half,button_height);
+  int size_y=y+button_height+padding_y;
 
   int index = 0;
   for (OpenGlToggleButton* size_button : size_buttons) {
@@ -200,7 +195,6 @@ void AboutSection::resized() {
 
   name_text_->setTextSize(40.0f * size_ratio_);
   version_text_->setTextSize(12.0f * size_ratio_);
-  check_for_updates_text_->setTextSize(14.0f * size_ratio_);
 
   Overlay::resized();
 }
@@ -213,6 +207,8 @@ void AboutSection::mouseUp(const MouseEvent &e) {
 void AboutSection::setVisible(bool should_be_visible) {
   if (should_be_visible) {
     setLogoBounds();
+    chinese_->setToggleState(otoUi::chinese(),dontSendNotification);
+    english_->setToggleState(!otoUi::chinese(),dontSendNotification);
     Image image(Image::ARGB, 1, 1, false);
     Graphics g(image);
     paintOpenGlChildrenBackgrounds(g);
@@ -222,8 +218,10 @@ void AboutSection::setVisible(bool should_be_visible) {
 }
 
 void AboutSection::buttonClicked(Button* clicked_button) {
-  if (clicked_button == check_for_updates_.get())
-    LoadSave::saveUpdateCheckConfig(check_for_updates_->getToggleState());
+  if (clicked_button==chinese_.get() || clicked_button==english_.get()) {
+    otoUi::setChinese(clicked_button==chinese_.get());
+    setVisible(false);
+  }
   else if (clicked_button == size_button_extra_small_.get())
     setGuiSize(kMultExtraSmall); 
   else if (clicked_button == size_button_small_.get())
@@ -247,7 +245,7 @@ Rectangle<int> AboutSection::getInfoRect() {
     info_height += device_selector_->getBounds().getHeight();
 
   int x = (getWidth() - info_width) / 2;
-  int y = (getHeight() - info_width) / 2;
+  int y = (getHeight() - info_height) / 2;
   return Rectangle<int>(x, y, info_width, info_height);
 }
 

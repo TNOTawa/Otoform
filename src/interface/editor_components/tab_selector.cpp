@@ -14,6 +14,7 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "oto_ui.h"
 #include "tab_selector.h"
 
 #include "fonts.h"
@@ -57,7 +58,7 @@ void TabSelector::paint(Graphics& g) {
     else
       g.setColour(findColour(Skin::kTextComponentText, true));
 
-    g.drawText(name, from_x, 0, to_x - from_x, getHeight(), Justification::centred);
+    otoUi::draw(g, name, from_x, 0, to_x - from_x, getHeight(), Justification::centred);
   }
 }
 

@@ -164,6 +164,7 @@ void SynthPresetSelector::resetText() {
     return;
 
   String preset_text = parent->getSynth()->getPresetName();
+  selector_->setTranslate(preset_text.isEmpty());
   if (preset_text == "")
     preset_text = TRANS("Init Preset");
 
@@ -206,13 +207,6 @@ void SynthPresetSelector::showPopupMenu(Component* anchor) {
   if (!hasDefaultTuning())
     options.addItem(kClearTuning, "Clear Tuning: " + getTuningName());
   
-  options.addItem(-1, "");
-  std::string logged_in_as = loggedInName();
-  if (logged_in_as.empty())
-    options.addItem(kLogIn, "Log in");
-  else
-    options.addItem(kLogOut, "Log out - " + redactEmail(logged_in_as).toStdString());
-
   if (LoadSave::getDefaultSkin().exists()) {
     options.addItem(-1, "");
     options.addItem(kClearSkin, "Load Default Skin");

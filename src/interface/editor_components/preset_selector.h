@@ -45,6 +45,7 @@ class PresetSelector : public SynthSection {
     void mouseEnter(const MouseEvent& e) override { hover_ = true; }
     void mouseExit(const MouseEvent& e) override { hover_ = false; }
 
+    void setTranslate(bool enabled) { text_->setTranslate(enabled); }
     void setText(String text);
     void setText(String left, String center, String right);
     String getText() { return text_->getText(); }

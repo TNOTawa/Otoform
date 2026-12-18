@@ -14,6 +14,7 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "oto_ui.h"
 #include "bank_exporter.h"
 
 #include "skin.h"
@@ -89,8 +90,8 @@ void ContentList::paintBackground(Graphics& g) {
   g.setFont(Fonts::instance()->proportional_regular().withPointHeight(title_width * 0.5f));
 
   String name = getName() + " Name";
-  g.drawText(name, selected_width + text_padding, 0, name_width, title_width, Justification::centredLeft);
-  g.drawText("Date", getWidth() - date_width, 0,
+  otoUi::draw(g, name, selected_width + text_padding, 0, name_width, title_width, Justification::centredLeft);
+  otoUi::draw(g, "Date", getWidth() - date_width, 0,
              date_width - text_padding, title_width, Justification::centredRight);
 
   setWantsKeyboardFocus(true);
@@ -357,8 +358,8 @@ void ContentList::loadBrowserCache(int start_index, int end_index) {
 
     g.setColour(text_color);
     g.setFont(font);
-    g.drawText(name, name_x, 0, name_width - 2 * text_padding, row_height, Justification::centredLeft, true);
-    g.drawText(date, date_x, 0, date_width - 2 * text_padding, row_height, Justification::centredRight, true);
+    otoUi::literal(g, name, name_x, 0, name_width - 2 * text_padding, row_height, Justification::centredLeft, true);
+    otoUi::draw(g, date, date_x, 0, date_width - 2 * text_padding, row_height, Justification::centredRight, true);
 
     rows_[i % kNumCachedRows].setOwnImage(row_image);
     selected_[i % kNumCachedRows] = highlighted_files_.count(content.getFullPathName().toStdString());

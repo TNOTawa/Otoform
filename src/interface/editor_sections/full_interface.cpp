@@ -55,18 +55,12 @@ FullInterface::FullInterface(SynthGuiData* synth_data) : SynthSection("full_inte
   setSkinValues(default_skin, true);
   default_skin.copyValuesToLookAndFeel(DefaultLookAndFeel::instance());
 
-  bool synth = synth_data->wavetable_creators[0];
+  bool synth = true;
   if (synth) {
     synthesis_interface_ = std::make_unique<SynthesisInterface>(&auth_,
                                                                 synth_data->mono_modulations,
                                                                 synth_data->poly_modulations);
 
-    for (int i = 0; i < vital::kNumOscillators; ++i) {
-      wavetable_edits_[i] = std::make_unique<WavetableEditSection>(i, synth_data->wavetable_creators[i]);
-      addSubSection(wavetable_edits_[i].get());
-      wavetable_edits_[i]->setVisible(false);
-      wavetable_edits_[i]->setWaveFrameSlider(synthesis_interface_->getWaveFrameSlider(i));
-    }
 
     addSubSection(synthesis_interface_.get());
   }
@@ -78,14 +72,10 @@ FullInterface::FullInterface(SynthGuiData* synth_data) : SynthSection("full_inte
 
   master_controls_interface_ = std::make_unique<MasterControlsInterface>(synth_data->mono_modulations,
                                                                          synth_data->poly_modulations,
-                                                                         synth);
+                                                                         false);
   addSubSection(master_controls_interface_.get());
   master_controls_interface_->setVisible(false);
 
-  if (synthesis_interface_) {
-    for (int i = 0; i < vital::kNumOscillators; ++i)
-      master_controls_interface_->passOscillatorSection(i, synthesis_interface_->getOscillatorSection(i));
-  }
 
   header_ = std::make_unique<HeaderSection>();
   addSubSection(header_.get());
@@ -164,11 +154,6 @@ FullInterface::FullInterface(SynthGuiData* synth_data) : SynthSection("full_inte
   addChildComponent(delete_section_.get());
   preset_browser_->setDeleteSection(delete_section_.get());
 
-  download_section_ = std::make_unique<DownloadSection>("download_section", &auth_);
-  addSubSection(download_section_.get(), false);
-  addChildComponent(download_section_.get());
-  download_section_->setAlwaysOnTop(true);
-  download_section_->addListener(this);
 
   about_section_ = std::make_unique<AboutSection>("about");
   addSubSection(about_section_.get(), false);
@@ -196,38 +181,10 @@ FullInterface::FullInterface(SynthGuiData* synth_data) : SynthSection("full_inte
   dual_popup_selector_->toFront(true);
   popup_display_1_->toFront(true);
   popup_display_2_->toFront(true);
-  download_section_->toFront(true);
-
-  update_check_section_ = std::make_unique<UpdateCheckSection>("update_check");
-  addSubSection(update_check_section_.get(), false);
-  addChildComponent(update_check_section_.get());
-  update_check_section_->setAlwaysOnTop(true);
-  update_check_section_->addListener(this);
-
-  if (LoadSave::isExpired()) { 
-    expired_section_ = std::make_unique<ExpiredSection>("expired");
-    addSubSection(expired_section_.get());
-    expired_section_->setAlwaysOnTop(true);
-  }
-
-#if NDEBUG && !NO_AUTH
-  bool authenticated = LoadSave::authenticated();
-  bool work_offline = LoadSave::shouldWorkOffline();
-  authentication_ = std::make_unique<AuthenticationSection>(&auth_);
-  authentication_->addListener(this);
-  addSubSection(authentication_.get(), false);
-  addChildComponent(authentication_.get());
-  authentication_->setVisible(!authenticated && !work_offline);
-  authentication_->init();
-  if (!work_offline)
-    authentication_->create();
-#endif
-
   setAllValues(synth_data->controls);
   setOpaque(true);
   setSkinValues(default_skin, true);
 
-  needs_download_ = UpdateMemory::getInstance()->incrementChecker();
 
   open_gl_context_.setContinuousRepainting(true);
   open_gl_context_.setOpenGLVersionRequired(OpenGLContext::openGL3_2);
@@ -235,6 +192,7 @@ FullInterface::FullInterface(SynthGuiData* synth_data) : SynthSection("full_inte
   open_gl_context_.setRenderer(this);
   open_gl_context_.setComponentPaintingEnabled(false);
   open_gl_context_.attachTo(*this);
+  otoUi::changes().addChangeListener(this);
 }
 
 FullInterface::FullInterface() : SynthSection("EMPTY"), open_gl_(open_gl_context_) {
@@ -247,13 +205,27 @@ FullInterface::FullInterface() : SynthSection("EMPTY"), open_gl_(open_gl_context
   open_gl_context_.setRenderer(this);
   open_gl_context_.setComponentPaintingEnabled(false);
   open_gl_context_.attachTo(*this);
+  otoUi::changes().addChangeListener(this);
 
   reset();
   setOpaque(true);
 }
 
+void FullInterface::changeListenerCallback(ChangeBroadcaster*) {
+  ScopedLock lock(open_gl_critical_section_);
+  // Refresh bitmap-backed labels as well as the static panel backgrounds.
+  std::function<void(Component&)> update=[&](Component& c) {
+    if (auto* image=dynamic_cast<OpenGlImageComponent*>(&c))
+      image->redrawImage(true);
+    for (auto* child:c.getChildren()) update(*child);
+  };
+  update(*this);
+  redoBackground();
+  if (effects_interface_ && effects_interface_->isVisible()) effects_interface_->redoBackgroundImage();
+}
+
 FullInterface::~FullInterface() {
-  UpdateMemory::getInstance()->decrementChecker();
+  otoUi::changes().removeChangeListener(this);
 
   open_gl_context_.detach();
   open_gl_context_.setRenderer(nullptr);
@@ -301,19 +273,12 @@ void FullInterface::dataDirectoryChanged() {
 }
 
 void FullInterface::noDownloadNeeded() {
-  update_check_section_->startCheck();
 }
 
 void FullInterface::needsUpdate() {
-  if (!download_section_->isVisible() && !update_check_section_->isVisible())
-    update_check_section_->setVisible(true);  
 }
 
 void FullInterface::loggedIn() {
-#if !defined(NO_TEXT_ENTRY)
-  if (needs_download_)
-    download_section_->triggerDownload();
-#endif
 }
 
 void FullInterface::repaintChildBackground(SynthSection* child) {
@@ -481,10 +446,8 @@ void FullInterface::resized() {
   keyboard_interface_->setBounds(keyboard_x, top + height - keyboard_height - padding, keyboard_width, keyboard_height);
 
   about_section_->setBounds(bounds);
-  update_check_section_->setBounds(bounds);
   save_section_->setBounds(bounds);
   delete_section_->setBounds(bounds);
-  download_section_->setBounds(bounds);
 
   Rectangle<int> browse_bounds(main_bounds.getX(), main_bounds.getY(),
                                width - main_bounds.getX(), main_bounds.getHeight());
@@ -499,17 +462,9 @@ void FullInterface::resized() {
       wavetable_edits_[i]->setBounds(left, 0, width, height);
   }
 
-  if (synthesis_interface_) {
-    for (int i = 0; i < vital::kNumOscillators; ++i)
-      master_controls_interface_->setOscillatorBounds(i, synthesis_interface_->getOscillatorBounds(i));
-  }
   master_controls_interface_->setBounds(main_bounds);
 
-  if (full_screen_section_) {
-    Rectangle<float> relative = synthesis_interface_->getOscillatorSection(0)->getWavetableRelativeBounds();
-    int total_width = getWidth() / relative.getWidth();
-    full_screen_section_->setBounds(-total_width * relative.getX(), 0, total_width, getHeight());
-  }
+  if (full_screen_section_) full_screen_section_->setBounds(getLocalBounds());
 
   if (getWidth() && getHeight())
     redoBackground();
@@ -577,18 +532,9 @@ void FullInterface::setAllValues(vital::control_map& controls) {
   setting_all_values_ = false;
 }
 
-void FullInterface::setWavetableNames() {
-  for (int i = 0; i < vital::kNumOscillators; ++i) {
-    if (wavetable_edits_[i])
-      synthesis_interface_->setWavetableName(i, wavetable_edits_[i]->getName());
-  }
-}
+void FullInterface::setWavetableNames() {}
 
 void FullInterface::startDownload() {
-  if (auth_.loggedIn() || authentication_ == nullptr)
-    download_section_->triggerDownload();
-  else
-    authentication_->setVisible(true);
 }
 
 void FullInterface::newOpenGLContextCreated() {
@@ -596,7 +542,7 @@ void FullInterface::newOpenGLContextCreated() {
   unsupported_ = version_supported < kMinOpenGlVersion;
   if (unsupported_) {
     NativeMessageBox::showMessageBoxAsync(AlertWindow::WarningIcon, "Unsupported OpenGl Version",
-                                          String("Vial requires OpenGL version: ") + String(kMinOpenGlVersion) +
+                                          String("Otoform requires OpenGL version: ") + String(kMinOpenGlVersion) +
                                           String("\nSupported version: ") + String(version_supported));
     return;
   }
@@ -758,8 +704,6 @@ void FullInterface::showFullScreenSection(SynthSection* full_screen) {
     full_screen_section_->setBounds(getLocalBounds());
   }
 
-  for (int i = 0; i < vital::kNumOscillators; ++i)
-    wavetable_edits_[i]->setVisible(false);
 
   bool show_rest = full_screen == nullptr;
   header_->setVisible(show_rest);
@@ -796,11 +740,11 @@ void FullInterface::showWavetableEditSection(int index) {
 }
 
 std::string FullInterface::getLastBrowsedWavetable(int index) {
-  return wavetable_edits_[index]->getLastBrowsedWavetable();
+  return {};
 }
 
 std::string FullInterface::getWavetableName(int index) {
-  return wavetable_edits_[index]->getName();
+  return {};
 }
 
 std::string FullInterface::getSignedInName() {
@@ -947,12 +891,7 @@ void FullInterface::modulationValueChanged(int index) {
     modulation_manager_->setModulationAmounts();
 }
 
-void FullInterface::toggleOscillatorZoom(int index) {
-  if (full_screen_section_)
-    showFullScreenSection(nullptr);
-  else
-    showFullScreenSection(synthesis_interface_->getOscillatorSection(index));
-}
+void FullInterface::toggleOscillatorZoom(int) {}
 
 void FullInterface::toggleFilter1Zoom() {
   if (full_screen_section_)

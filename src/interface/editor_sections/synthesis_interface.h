@@ -19,11 +19,11 @@
 #include "JuceHeader.h"
 
 #include "filter_section.h"
-#include "oscillator_section.h"
+class Authentication;
 #include "sample_section.h"
 #include "synth_section.h"
 
-class SynthesisInterface : public SynthSection, public OscillatorSection::Listener,
+class SynthesisInterface : public SynthSection,
                            public SampleSection::Listener, public FilterSection::Listener {
   public:
     SynthesisInterface(Authentication* auth,
@@ -33,33 +33,22 @@ class SynthesisInterface : public SynthSection, public OscillatorSection::Listen
 
     void paintBackground(Graphics& g) override;
     void resized() override;
-    void visibilityChanged() override;
 
     void setFocus() { grabKeyboardFocus(); }
-    void distortionTypeChanged(OscillatorSection* section, int type) override;
-    void oscillatorDestinationChanged(OscillatorSection* section, int destination) override;
-
     void sampleDestinationChanged(SampleSection* section, int destination) override;
 
     void filterSerialSelected(FilterSection* section) override;
     void oscInputToggled(FilterSection* section, int index, bool on) override;
     void sampleInputToggled(FilterSection* section, bool on) override;
 
-    Slider* getWaveFrameSlider(int index) { return oscillators_[index]->getWaveFrameSlider(); }
-    Rectangle<int> getOscillatorBounds(int index) { return oscillators_[index]->getBounds(); }
-    const OscillatorSection* getOscillatorSection(int index) const { return oscillators_[index].get(); }
-
-    void setWavetableName(int index, String name) { oscillators_[index]->setName(name); }
-
     FilterSection* getFilterSection1() { return filter_section_1_.get(); }
     FilterSection* getFilterSection2() { return filter_section_2_.get(); }
-    OscillatorSection* getOscillatorSection(int index) { return oscillators_[index].get(); }
+    void showLayer(int layer);
 
   private:
     std::unique_ptr<FilterSection> filter_section_1_;
     std::unique_ptr<FilterSection> filter_section_2_;
-    std::unique_ptr<OscillatorSection> oscillators_[vital::kNumOscillators];
-    std::unique_ptr<SampleSection> sample_section_;
+    std::unique_ptr<SampleSection> layers_[3];
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SynthesisInterface)
 };

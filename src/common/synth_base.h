@@ -47,6 +47,7 @@ class SynthBase : public MidiManager::Listener {
 
     SynthBase();
     virtual ~SynthBase();
+    virtual String captureItem(int layer) { return "Open Otoform in REAPER"; }
 
     void valueChanged(const std::string& name, vital::mono_float value);
     void valueChangedThroughMidi(const std::string& name, vital::mono_float value) override;
@@ -75,7 +76,7 @@ class SynthBase : public MidiManager::Listener {
 
     vital::Wavetable* getWavetable(int index);
     WavetableCreator* getWavetableCreator(int index);
-    vital::Sample* getSample();
+    vital::Sample* getSample(int layer=0);
     LineGenerator* getLfoSource(int index);
 
     int getSampleRate();

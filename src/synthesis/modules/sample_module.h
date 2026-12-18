@@ -25,6 +25,7 @@ namespace vital {
       enum {
         kReset,
         kMidi,
+        kOriginalKey,
         kNoteCount,
         kNumInputs
       };
@@ -35,7 +36,7 @@ namespace vital {
         kNumOutputs
       };
 
-      SampleModule();
+      explicit SampleModule(int index = 0);
       virtual ~SampleModule() { }
 
       void process(int num_samples) override;
@@ -46,9 +47,9 @@ namespace vital {
       force_inline Output* getPhaseOutput() const { return sampler_->getPhaseOutput(); }
 
     protected:
-      std::shared_ptr<bool> was_on_;
       SampleSource* sampler_;
       Value* on_;
+      std::string prefix_;
 
       JUCE_LEAK_DETECTOR(SampleModule)
   };

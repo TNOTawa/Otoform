@@ -14,6 +14,7 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "oto_ui.h"
 #include "popup_browser.h"
 
 #include "skin.h"
@@ -101,7 +102,7 @@ void PopupDisplay::setContent(const std::string& text, Rectangle<int> bounds,
   Font font = Fonts::instance()->proportional_light().withPointHeight(height * 0.5f * mult);
   int padding = height / 4;
   int buffer = padding * 2 + 2;
-  int width = (font.getStringWidth(text) / getPixelMultiple()) + buffer;
+  int width = (otoUi::width(font,text) / getPixelMultiple()) + buffer;
 
   int middle_x = bounds.getX() + bounds.getWidth() / 2;
   int middle_y = bounds.getY() + bounds.getHeight() / 2;
@@ -176,7 +177,7 @@ int PopupList::getBrowseWidth() {
   int max_width = kMinWidth * size_ratio_;
   int buffer = getTextPadding() * 2 + 2;
   for (int i = 0; i < selections_.size(); ++i)
-    max_width = std::max(max_width, font.getStringWidth(selections_.items[i].name) / getPixelMultiple() + buffer);
+    max_width = std::max(max_width, otoUi::width(font,selections_.items[i].name) / getPixelMultiple() + buffer);
 
   return max_width;
 }
@@ -273,7 +274,7 @@ void PopupList::redoImage() {
     else {
       g.setColour(text_color);
       String name = selections_.items[i].name;
-      g.drawText(name, padding, row_height * i, width, row_height, Justification::centredLeft, true);
+      otoUi::draw(g, name, padding, row_height * i, width, row_height, Justification::centredLeft, true);
     }
   }
   rows_.setOwnImage(rows_image);
@@ -844,7 +845,7 @@ void SelectionList::loadBrowserCache(int start_index, int end_index) {
 
     g.setColour(text_color);
     g.setFont(font);
-    g.drawText(name, name_x, 0, name_width - 2 * padding, row_height, Justification::centredLeft, true);
+    otoUi::literal(g, name, name_x, 0, name_width - 2 * padding, row_height, Justification::centredLeft, true);
     rows_[i % kNumCachedRows].setOwnImage(row_image);
     is_additional_[i % kNumCachedRows] = additional_roots_.contains(selection);
   }
@@ -1290,7 +1291,7 @@ void PopupBrowser::closingAreaClicked(PopupClosingArea* closing_area, const Mous
 }
 
 void PopupBrowser::checkNoContent() {
-  bool has_content = LoadSave::hasDataDirectory();
+  bool has_content = true;
   if (search_box_)
     search_box_->setVisible(has_content);
   download_button_->setVisible(!has_content);
@@ -1302,7 +1303,7 @@ void PopupBrowser::checkStoreButton() {
     String type = folder_list_->getPassthroughFolderName();
     store_button_->setText("Get more " + type.toLowerCase().toStdString() + " by " + author);
     String cleaned = String(author).removeCharacters(" _.").toLowerCase();
-    store_button_->setVisible(more_author_presets_.count(cleaned.toStdString()));
+    store_button_->setVisible(false);
   }
 }
 

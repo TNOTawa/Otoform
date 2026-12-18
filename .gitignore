@@ -33,3 +33,13 @@ build
 Debug
 Profile
 Release
+
+# Workspace-only notes, private audio, test rigs and release artifacts
+/.local/
+/AGENTS.md
+/docs/Otoform.md
+/docs/Progress.md
+/tests/oto_*.cpp
+/tests/isolated_plugin.py
+/OTTO.wav
+*.rpp-bak

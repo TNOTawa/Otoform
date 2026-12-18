@@ -14,6 +14,7 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "oto_ui.h"
 #include "transpose_quantize.h"
 #include "skin.h"
 #include "fonts.h"
@@ -77,7 +78,7 @@ void TransposeQuantizeCallOut::paint(Graphics& g) {
 
   g.setColour(parent_->findColour(Skin::kBodyText, true));
   g.setFont(Fonts::instance()->proportional_light().withPointHeight(text_height));
-  g.drawText("TRANSPOSE SNAP", 0, 0, getWidth(), title_height, Justification::centred);
+  otoUi::draw(g, "TRANSPOSE SNAP", 0, 0, getWidth(), title_height, Justification::centred);
 
   g.setColour(parent_->findColour(Skin::kLabelBackground, true));
   float rounding = findValue(Skin::kLabelBackgroundRounding);

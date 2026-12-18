@@ -18,6 +18,7 @@
 
 #include "open_gl_component.h"
 #include "fonts.h"
+#include "oto_ui.h"
 #include "open_gl_image.h"
 
 class SynthSection;
@@ -143,7 +144,7 @@ class OpenGlTextEditor : public OpenGlAutoImageComponent<TextEditor>, public Tex
       else
         font = Fonts::instance()->proportional_light().withPointHeight(getHeight() / 2.0f);
 
-      applyFontToAllText(font);
+      applyFontToAllText(otoUi::fontFor(getText(),font));
       redoImage();
     }
 
@@ -211,6 +212,7 @@ class PlainTextComponent : public OpenGlImageComponent {
     }
 
     String getText() const { return text_; }
+    void setTranslate(bool translate) { translate_=translate; }
 
     void paintToImage(Graphics& g) override {
       g.setColour(Colours::white);
@@ -226,8 +228,10 @@ class PlainTextComponent : public OpenGlImageComponent {
 
       Component* component = component_ ? component_ : this;
 
-      g.drawFittedText(text_, buffer_, 0, component->getWidth() - 2 * buffer_,
-                       component->getHeight(), justification_, false);
+      auto display=translate_ ? otoUi::tr(text_) : text_;
+      g.setFont(otoUi::fontFor(display,g.getCurrentFont()));
+      g.drawFittedText(display, buffer_, 0, component->getWidth() - 2 * buffer_,
+                       component->getHeight(), justification_, 1);
     }
 
     void setTextSize(float size) {
@@ -246,6 +250,7 @@ class PlainTextComponent : public OpenGlImageComponent {
     void setBuffer(int buffer) { buffer_ = buffer; }
 
   private:
+    bool translate_=true;
     String text_;
     float text_size_;
     FontType font_type_;

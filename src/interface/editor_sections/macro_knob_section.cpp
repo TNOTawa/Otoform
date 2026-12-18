@@ -14,6 +14,7 @@
  * along with vital.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "oto_ui.h"
 #include "macro_knob_section.h"
 
 #include "fonts.h"
@@ -34,7 +35,7 @@ class MacroLabel : public OpenGlImageComponent {
     void paint(Graphics& g) override {
       g.setColour(findColour(Skin::kBodyText, true));
       g.setFont(Fonts::instance()->proportional_regular().withPointHeight(text_size_));
-      g.drawText(text_, 0, 0, getWidth(), getHeight(), Justification::centred, false);
+      otoUi::draw(g, text_, 0, 0, getWidth(), getHeight(), Justification::centred, false);
     }
 
   private:
