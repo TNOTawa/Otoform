@@ -5,14 +5,12 @@
 
 namespace oto {
   struct Slide {
-    double start, end;
-    int key, target;
-    bool returns;
+    double start, end, noteEnd;
+    int key;
+    float from, to;
     float offset(double time) const {
-      if (time<start || time>=end || end<=start) return 0;
-      double t=(time-start)/(end-start);
-      if (returns) t=1-std::abs(2*t-1);
-      return float((target-key)*t);
+      double t=std::clamp((std::min(time,noteEnd)-start)/(end-start),0.,1.);
+      return float(from+(to-from)*t);
     }
   };
 
@@ -23,8 +21,26 @@ namespace oto {
     Handle (*parent)(Handle,int)=nullptr;
     int change=-1;
     Handle lastTrack=nullptr;
-    using Slides=std::vector<Slide>;
-    std::shared_ptr<const Slides> schedule=std::make_shared<Slides>();
+    struct Note { double start, end; int pitch; };
+    struct Schedule {
+      std::vector<Slide> slides;
+      std::vector<Note> normal, marked;
+
+      // An upstream MIDI effect can replace the channel before the VST3 sees it.
+      // Only recover unambiguous slide attacks at the original sample position.
+      bool slideAttack(int pitch, double time, double tolerance) const {
+        auto matches=[&](const std::vector<Note>& notes) {
+          auto it=std::lower_bound(notes.begin(),notes.end(),time-tolerance,
+            [](const Note& n,double t){ return n.start<t; });
+          for (;it!=notes.end() && it->start<=time+tolerance;++it)
+            if (it->pitch==pitch) return true;
+          return false;
+        };
+        return matches(marked) && !matches(normal);
+      }
+    };
+    std::shared_ptr<const Schedule> schedule=std::make_shared<Schedule>();
+    bool suppressed[15][128]{};
 
     void timerCallback() override { refresh(); }
     void refresh() {
@@ -36,9 +52,9 @@ namespace oto {
       if (revision==change && track==lastTrack) return;
       lastTrack=track;
       change=revision;
-      auto result=std::make_shared<Slides>();
-      struct Note { double start, end; int pitch; };
-      std::vector<Note> normal, marked;
+      auto result=std::make_shared<Schedule>();
+      auto& normal=result->normal;
+      auto& marked=result->marked;
       for (int i=0;i<CountTrackMediaItems(track);++i) {
         Handle item=GetTrackMediaItem(track,i);
         if (!item || GetMediaItemInfo_Value(item,"B_MUTE")) continue;
@@ -58,19 +74,25 @@ namespace oto {
           if (x<y) (channel==15 ? marked : normal).push_back({x,y,pitch});
         }
       }
-      std::sort(normal.begin(),normal.end(),[](const Note& a,const Note& b){return a.start<b.start;});
-      for (auto& mark : marked) {
+      auto earlier=[](const Note& a,const Note& b){return a.start<b.start;};
+      std::sort(normal.begin(),normal.end(),earlier);
+      std::stable_sort(marked.begin(),marked.end(),earlier);
+      // Chain by the held note, so a repeated key starts at its own pitch.
+      std::vector<size_t> previous(normal.size(),marked.size());
+      for (const auto& mark : marked) {
         auto it=std::upper_bound(normal.begin(),normal.end(),mark.start,
           [](double t,const Note& n){ return t<n.start; });
         while (it!=normal.begin()) {
           --it;
           if (it->end<=mark.start) continue;
-          result->push_back({mark.start,std::min(mark.end,it->end),it->pitch,mark.pitch,mark.end+1.e-6<it->end});
+          auto& last=previous[it-normal.begin()];
+          float from=last<result->slides.size() ? result->slides[last].offset(mark.start) : 0.f;
+          last=result->slides.size();
+          result->slides.push_back({mark.start,mark.end,it->end,it->pitch,from,float(mark.pitch-it->pitch)});
           break;
         }
       }
-      std::sort(result->begin(),result->end(),[](const Slide& a,const Slide& b){return a.start<b.start;});
-      std::atomic_store(&schedule,std::shared_ptr<const Slides>(result));
+      std::atomic_store(&schedule,std::shared_ptr<const Schedule>(result));
     }
 
 #define OTO_REAPER_API(X) \
@@ -117,12 +139,38 @@ namespace oto {
       if (juce::MessageManager::getInstance()->isThisTheMessageThread()) refresh();
       startTimer(80);
     }
-    void slidesAt(double t, std::array<float,128>& offsets) const {
-      offsets.fill(0);
+    void filterSlideNotes(juce::MidiBuffer& input, juce::MidiBuffer& scratch,
+                          bool playing, double start, double sampleTime) {
+      if (input.isEmpty()) return;
+      auto notes=std::atomic_load(&schedule);
+      scratch.clear();
+      for (const auto event : input) {
+        const auto* data=event.data;
+        if (event.numBytes==3 && (data[0]&0xe0)==0x80 && data[1]<128) {
+          int channel=data[0]&15;
+          if (channel==15) continue;
+          bool& skip=suppressed[channel][data[1]];
+          if ((data[0]&0xf0)==0x90 && data[2]!=0) {
+            skip=playing && notes->slideAttack(data[1],start+event.samplePosition*sampleTime,sampleTime);
+            if (skip) continue;
+          }
+          else if (skip) {
+            // A remapped slide release must not end an ordinary held note.
+            skip=false;
+            continue;
+          }
+        }
+        scratch.addEvent(data,event.numBytes,event.samplePosition);
+      }
+      input.swapWith(scratch);
+    }
+    void slidesAt(double start, double end, std::array<vital::Sample::SlideValue,128>& offsets) const {
       auto list=std::atomic_load(&schedule);
-      for (const auto& slide : *list) {
-        if (slide.start>t) break;
-        if (slide.end>t && slide.key>=0 && slide.key<128) offsets[slide.key]=slide.offset(t);
+      for (const auto& slide : list->slides) {
+        if (slide.start>=end) break;
+        if (slide.noteEnd<=start || slide.key<0 || slide.key>=128) continue;
+        // Head::render ramps to the requested pitch over this slice.
+        offsets[slide.key]={slide.offset(end),float((slide.noteEnd-start)/(end-start))};
       }
     }
     String readItem(vital::Sample& sample) {

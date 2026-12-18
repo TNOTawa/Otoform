@@ -5,7 +5,7 @@
 <h1 align="center">Otoform</h1>
 
 <p align="center"><strong>把一个字弹成一段旋律</strong></p>
-<p align="center">面向音 MAD 的免费采样器 · v1.0.0 · Windows x64 · VST3 · 中文 / English · 完全离线</p>
+<p align="center">面向音 MAD 的免费采样器 · v1.1.0 · Windows x64 · VST3 · 中文 / English · 完全离线</p>
 
 <p align="center">
   <a href="https://github.com/TNOTawa/Otoform/releases/latest"><strong>下载 Windows 版</strong></a>　·　
@@ -24,11 +24,13 @@
 
 *图中使用约 0.31 秒的 OTTO 唢呐采样。波形上的两条曲线标出循环交叉淡化的位置。*
 
-**v1.0.0 新增多音播放线。** 在波形或频谱里弹和弦，每个发声的音符都有自己的播放线。开启「保持时长」时，重合的线会稍微错开。同一个音符的齐奏共用一根线。
+**v1.1.0 改变了滑音的回放方式。** 滑到目标后会保持音高。旧工程也按新规则播放。要还原原先的自动折返，把原滑音缩短一半，再在后半段画一条滑回原音的滑音。
+
+**多音播放线。** 在波形或频谱里弹和弦，每个发声的音符都有自己的播放线。开启「保持时长」时，重合的线会稍微错开。同一个音符的齐奏共用一根线。
 
 ## 安装和第一次发声
 
-1. 在 [Releases](https://github.com/TNOTawa/Otoform/releases/latest) 下载 `Otoform-1.0.0-win64.zip` 并解压。把 `Otoform.vst3` 放到 `%LOCALAPPDATA%\Programs\Common\VST3`。如果文件夹不存在，先新建它。
+1. 在 [Releases](https://github.com/TNOTawa/Otoform/releases/latest) 下载 `Otoform-1.1.0-win64.zip` 并解压。把 `Otoform.vst3` 放到 `%LOCALAPPDATA%\Programs\Common\VST3`。如果文件夹不存在，先新建它。
 2. 打开 REAPER，在轨道的 FX 窗口搜索 **Otoform**。找不到时，在「首选项 → 插件 → VST」检查扫描路径并重新扫描。
 3. 选中一个音频片段，点 **获取选中片段**。也可以把 WAV 或 FLAC 文件拖进波形区。按住「试听」就能听到声音。
 4. 在同一轨新建 MIDI 片段，画几个音符。点左上角 Logo 可以切换语言和界面大小。
@@ -43,9 +45,11 @@
 
 | 短音怎么画 | 听到的变化 |
 | --- | --- |
-| 放在长音中间 | C 滑到 E，再滑回 C |
-| 右端对齐长音结尾 | C 一路滑到 E 收音 |
-| 画在长音下方 | 向下滑，时长由短音长度决定 |
+| 第二拍画一拍 E 滑音 | 用一拍从 C 滑到 E，保持在 E |
+| 第四拍再画半拍 C 滑音，与长 C 同一行 | 从 E 用半拍滑回 C |
+| 滑音右端超过长音结尾 | 长音结束时停止滑动，尾音保持当时的音高 |
+
+每条滑音都从当时的音高出发，长度就是滑到目标所需的时间。上下滑都一样。画回原音时，可以先在空白行画短音，切换到第 16 通道，再上下拖到原音那一行。
 
 > [!TIP]
 > **一眼看出哪个音符是滑音**
@@ -84,7 +88,7 @@ Each sounding note has its own playhead in the waveform and pitch editor. Unison
 
 Drag a sample into the waveform, or select an audio item in REAPER and click **GET ITEM**. Enable **LOOP** and adjust **X-FADE** to smooth the seam. **FLATTEN** reduces pitch movement in the recording. **ENHANCE** exaggerates it.
 
-In REAPER's MIDI editor, load the included Lua script from the Actions list and assign a free key. Draw a short note overlapping a held note on the instrument track. Select only the short note and run the action. A slide inside the held note returns to the original pitch. A slide that reaches its end stays one-way. The action toggles between channels 1 and 16. Set **Color → Channel** in the MIDI editor to tell slide notes apart at a glance.
+In REAPER's MIDI editor, load the included Lua script from the Actions list and assign a free key. Draw a short note overlapping a held note on the instrument track. Select only the short note and run the action. The slide takes its full length to reach the target pitch, then holds it. To return, place another slide on the held note's pitch. If the held note ends mid-slide, the release keeps the pitch reached at that point. The action toggles between channels 1 and 16. Set **Color → Channel** in the MIDI editor to tell slide notes apart at a glance.
 
 <details>
 <summary>View the English interface</summary>

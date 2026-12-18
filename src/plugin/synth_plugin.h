@@ -76,6 +76,7 @@ class SynthPlugin : public SynthBase, public AudioProcessor, public ValueBridge:
     double last_seconds_time_;
 
     AudioPlayHead::CurrentPositionInfo position_info_;
+    MidiBuffer filtered_midi_;
 
     std::map<std::string, ValueBridge*> bridge_lookup_;
 

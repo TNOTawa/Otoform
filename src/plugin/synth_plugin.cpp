@@ -128,6 +128,7 @@ const String SynthPlugin::getProgramName(int index) {
 
 void SynthPlugin::prepareToPlay(double sample_rate, int buffer_size) {
   syncProjectNotes();
+  filtered_midi_.ensureSize(2048);
   engine_->setSampleRate(sample_rate);
   engine_->updateAllModulationSwitches();
   midi_manager_->setSampleRate(sample_rate);
@@ -165,19 +166,24 @@ void SynthPlugin::processBlock(AudioSampleBuffer& buffer, MidiBuffer& midi_messa
   }
 
   processModulationChanges();
-  if (total_samples)
-    processKeyboardEvents(midi_messages, total_samples);
-
   double sample_time = 1.0 / AudioProcessor::getSampleRate();
+  if (total_samples) {
+    filterSlideNotes(midi_messages, filtered_midi_, position_info_.isPlaying,
+                     position_info_.timeInSeconds, sample_time);
+    processKeyboardEvents(midi_messages, total_samples);
+  }
+
   for (int sample_offset = 0; sample_offset < total_samples;) {
     int num_samples = std::min<int>(total_samples - sample_offset, vital::kMaxBufferSize);
 
     for (auto* layer : layers)
       layer->playheads.beginSlice(sample_offset, num_samples);
     auto& offsets=getSample()->slides;
-    offsets.fill(0);
-    if (position_info_.isPlaying)
-      slidesAt(position_info_.timeInSeconds + sample_offset*sample_time, offsets);
+    offsets.fill({});
+    if (position_info_.isPlaying) {
+      double start=position_info_.timeInSeconds + sample_offset*sample_time;
+      slidesAt(start,start+num_samples*sample_time,offsets);
+    }
     for (int i=1;i<3;++i) getSample(i)->slides=offsets;
     engine_->correctToTime(last_seconds_time_);
     processMidi(midi_messages, sample_offset, sample_offset + num_samples);

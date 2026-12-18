@@ -46,7 +46,11 @@ namespace vital {
       json stateToJson();
       void jsonToState(const json& data);
       SamplePlayheads playheads;
-      std::array<float,128> slides{};
+      struct SlideValue {
+        float offset=0;
+        float noteEnd=0; // In slices from the start of this render slice.
+      };
+      std::array<SlideValue,128> slides{};
     private:
       Snapshot clip_;
       std::string name_, last_browsed_file_;
@@ -113,6 +117,11 @@ namespace vital {
 
     private:
       oto::Head heads_[poly_float::kSize][8];
+      struct VoiceSlide {
+        float noteCount=-1, offset=0;
+        bool released=false;
+      };
+      VoiceSlide slide_[poly_float::kSize]{};
       int voice_count_[poly_float::kSize]{};
       poly_float pan_amplitude_;
       std::shared_ptr<cr::Output> phase_output_;

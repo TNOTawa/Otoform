@@ -117,7 +117,18 @@ namespace vital {
       p.root=std::clamp(value(kRoot),0.f,127.f);
       float midi=value(kMidi);
       int key=std::clamp(int(std::round(value(kOriginalKey))),0,127);
-      p.target=(value(kKeytrack) ? midi : p.root)+transpose[lane]+value(kTune)+sample_->slides[key];
+      int start=reset[lane] ? std::clamp(int(input(kReset)->source->trigger_offset[lane]),0,num_samples) : 0;
+      auto& slide=slide_[lane];
+      if (reset[lane] || slide.noteCount!=value(kNoteCount))
+        slide={value(kNoteCount),0.f,false};
+      // The release envelope outlives the MIDI note. Freeze its own pitch
+      // even if the same key is struck again while this voice fades out.
+      const auto& current=sample_->slides[key];
+      if (!slide.released && current.noteEnd*num_samples>start) {
+        slide.offset=current.offset;
+        slide.released=current.noteEnd<=1.f;
+      }
+      p.target=(value(kKeytrack) ? midi : p.root)+transpose[lane]+value(kTune)+slide.offset;
       p.start=std::clamp(value(kStart),0.f,1.f);
       p.end=std::clamp(value(kEnd),0.f,1.f);
       p.crossfade=std::clamp(value(kCrossfade),0.f,200.f);
@@ -136,7 +147,6 @@ namespace vital {
       p.formant=std::clamp(value(kFormant),-12.f,12.f);
       int voices=std::clamp(int(value(kVoices)+.5f),1,8);
       float target=p.target;
-      int start=reset[lane] ? std::clamp(int(input(kReset)->source->trigger_offset[lane]),0,num_samples) : 0;
       // Each stereo pair is one MIDI voice. The centre unison head is
       // representative, with a surviving neighbour if its playback ends first.
       bool show = !(lane & 1) && value(kActiveVoices) > 0 && start < num_samples;
