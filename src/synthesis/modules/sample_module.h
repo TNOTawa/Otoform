@@ -27,6 +27,7 @@ namespace vital {
         kMidi,
         kOriginalKey,
         kNoteCount,
+        kActiveVoices,
         kNumInputs
       };
 

@@ -5,7 +5,7 @@
 <h1 align="center">Otoform</h1>
 
 <p align="center"><strong>把一个字弹成一段旋律</strong></p>
-<p align="center">面向音 MAD 的免费采样器 · Windows x64 · VST3 · 中文 / English · 完全离线</p>
+<p align="center">面向音 MAD 的免费采样器 · v1.0.0 · Windows x64 · VST3 · 中文 / English · 完全离线</p>
 
 <p align="center">
   <a href="https://github.com/TNOTawa/Otoform/releases/latest"><strong>下载 Windows 版</strong></a>　·　
@@ -24,9 +24,11 @@
 
 *图中使用约 0.31 秒的 OTTO 唢呐采样。波形上的两条曲线标出循环交叉淡化的位置。*
 
+**v1.0.0 新增多音播放线。** 在波形或频谱里弹和弦，每个发声的音符都有自己的播放线。开启「保持时长」时，重合的线会稍微错开。同一个音符的齐奏共用一根线。
+
 ## 安装和第一次发声
 
-1. 在 [Releases](https://github.com/TNOTawa/Otoform/releases/latest) 下载 `Otoform-0.1.2-win64.zip` 并解压。把 `Otoform.vst3` 放到 `%LOCALAPPDATA%\Programs\Common\VST3`。如果文件夹不存在，先新建它。
+1. 在 [Releases](https://github.com/TNOTawa/Otoform/releases/latest) 下载 `Otoform-1.0.0-win64.zip` 并解压。把 `Otoform.vst3` 放到 `%LOCALAPPDATA%\Programs\Common\VST3`。如果文件夹不存在，先新建它。
 2. 打开 REAPER，在轨道的 FX 窗口搜索 **Otoform**。找不到时，在「首选项 → 插件 → VST」检查扫描路径并重新扫描。
 3. 选中一个音频片段，点 **获取选中片段**。也可以把 WAV 或 FLAC 文件拖进波形区。按住「试听」就能听到声音。
 4. 在同一轨新建 MIDI 片段，画几个音符。点左上角 Logo 可以切换语言和界面大小。
@@ -77,6 +79,8 @@
 > All Otoform changes to the upstream code were generated through natural-language requests to GPT 6.3 Astra. Only basic functionality is guaranteed.
 
 Otoform is a free offline VST3 sampler for Windows x64. [Download the latest build](https://github.com/TNOTawa/Otoform/releases/latest), extract the ZIP and copy `Otoform.vst3` to `%LOCALAPPDATA%\Programs\Common\VST3`. Rescan in your host and click the top-left logo to select **English**.
+
+Each sounding note has its own playhead in the waveform and pitch editor. Unison voices share one playhead per note.
 
 Drag a sample into the waveform, or select an audio item in REAPER and click **GET ITEM**. Enable **LOOP** and adjust **X-FADE** to smooth the seam. **FLATTEN** reduces pitch movement in the recording. **ENHANCE** exaggerates it.
 

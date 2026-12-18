@@ -22,7 +22,6 @@ namespace vital {
     name_ = "";
     last_browsed_file_.clear();
     publish(std::make_shared<oto::Clip>());
-    position = -1;
   }
 
   void Sample::loadSample(const float* samples, int size, int rate) {
@@ -37,7 +36,6 @@ namespace vital {
     if (right) clip->right.assign(right,right+size);
     clip->analyse();
     publish(clip);
-    position=-1;
   }
 
   json Sample::stateToJson() {
@@ -139,6 +137,12 @@ namespace vital {
       int voices=std::clamp(int(value(kVoices)+.5f),1,8);
       float target=p.target;
       int start=reset[lane] ? std::clamp(int(input(kReset)->source->trigger_offset[lane]),0,num_samples) : 0;
+      // Each stereo pair is one MIDI voice. The centre unison head is
+      // representative, with a surviving neighbour if its playback ends first.
+      bool show = !(lane & 1) && value(kActiveVoices) > 0 && start < num_samples;
+      int representative = -1;
+      float from = 0.f, to = 0.f;
+      bool jumped = false;
       for (int i=0;i<voices;++i) {
         float spread=voices==1 ? 0.f : 2.f*i/(voices-1)-1.f;
         float gain=std::sqrt((1.f+spread*std::clamp(value(kWidth),0.f,1.f)*((lane&1)?1.f:-1.f))/voices);
@@ -147,14 +151,25 @@ namespace vital {
         if (reset[lane] || i>=voice_count_[lane])
           head.reset(*clip,p,value(kRandomPhase) ? random[lane&~1] : 0.);
         float buffer[kMaxBufferSize*kMaxOversample]{};
+        const double before = head.cursor;
+        const int direction = head.direction;
         head.render(*clip,p,getSampleRate(),lane&1,buffer+start,num_samples-start);
+        if (show && !head.done &&
+            (representative < 0 || std::abs(2*i+1-voices) < std::abs(2*representative+1-voices))) {
+          representative = i;
+          from = float(before / clip->size());
+          to = float(head.cursor / clip->size());
+          // Never sweep backwards across the sample at a loop seam.
+          jumped = p.repeat && (direction != head.direction || (to-from)*direction < 0);
+        }
         for (int j=start;j<num_samples;++j) raw[j].set(lane,raw[j][lane]+gain*buffer[j]);
         if (!i && !head.done) {
           float x=float(head.cursor/clip->size());
           phase.set(lane,x);
-          sample_->position=x;
         }
       }
+      if (representative >= 0)
+        sample_->playheads.add(from, to, float(start)/num_samples, jumped);
       voice_count_[lane]=voices;
     }
     auto* levels=input(kLevel)->source->buffer;

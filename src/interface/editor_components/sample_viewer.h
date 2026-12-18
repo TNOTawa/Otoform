@@ -17,12 +17,20 @@
 #pragma once
 #include "audio_file_drop_source.h"
 #include "open_gl_image_component.h"
+#include "open_gl_multi_quad.h"
 #include "sample_source.h"
 
-class SampleViewer : public OpenGlImageComponent, public AudioFileDropSource, private Timer {
+class SampleViewer : public OpenGlImageComponent, public AudioFileDropSource {
   public:
     SampleViewer();
-    void setSample(vital::Sample* sample) { sample_=sample; refresh(); }
+    void setSample(vital::Sample* sample) {
+      sample_=sample;
+      refresh();
+      render_sample_.store(sample,std::memory_order_release);
+    }
+    void init(OpenGlWrapper& open_gl) override;
+    void render(OpenGlWrapper& open_gl, bool animate) override;
+    void destroy(OpenGlWrapper& open_gl) override;
     void refresh();
     void paintToImage(Graphics& g) override;
     void mouseDown(const MouseEvent& e) override;
@@ -41,13 +49,13 @@ class SampleViewer : public OpenGlImageComponent, public AudioFileDropSource, pr
     bool spectrum=false, looping=false;
     int layer=0, route=3;
   private:
-    void timerCallback() override;
     void drawBackdrop(const oto::Clip& clip, int width, int height);
     int bar() const { return std::max(16,getHeight()/8); }
     int buttonAt(int x,int y) const;
     int hover_=-1, pressed_=-1;
     static constexpr int stops_[9]={0,6,12,18,39,51,68,87,100};
-    float last_position_=-1;
+    OpenGlMultiQuad playheads_{vital::SamplePlayheads::kCapacity};
+    std::atomic<vital::Sample*> render_sample_{nullptr};
     vital::Sample* sample_=nullptr;
     Image cache_;
     const oto::Clip* source_=nullptr;

@@ -134,17 +134,23 @@ void SynthPlugin::prepareToPlay(double sample_rate, int buffer_size) {
 }
 
 void SynthPlugin::releaseResources() {
+  for (int i=0; i<3; ++i) getSample(i)->playheads.invalidate();
 }
 
 void SynthPlugin::processBlock(AudioSampleBuffer& buffer, MidiBuffer& midi_messages) {
   static constexpr double kSecondsPerMinute = 60.0f;
 
   if (bypass_parameter_->getValue()) {
+    for (int i=0; i<3; ++i) getSample(i)->playheads.invalidate();
     processBlockBypassed(buffer, midi_messages);
     return;
   }
 
   int total_samples = buffer.getNumSamples();
+  const double display_time = Time::getMillisecondCounterHiRes();
+  std::array<vital::Sample*, 3> layers{getSample(0), getSample(1), getSample(2)};
+  for (auto* layer : layers)
+    layer->playheads.beginBlock(total_samples, AudioProcessor::getSampleRate(), display_time);
   int num_channels = getTotalNumOutputChannels();
   AudioPlayHead* play_head = getPlayHead();
   if (play_head) {
@@ -166,6 +172,8 @@ void SynthPlugin::processBlock(AudioSampleBuffer& buffer, MidiBuffer& midi_messa
   for (int sample_offset = 0; sample_offset < total_samples;) {
     int num_samples = std::min<int>(total_samples - sample_offset, vital::kMaxBufferSize);
 
+    for (auto* layer : layers)
+      layer->playheads.beginSlice(sample_offset, num_samples);
     auto& offsets=getSample()->slides;
     offsets.fill(0);
     if (position_info_.isPlaying)
@@ -178,6 +186,7 @@ void SynthPlugin::processBlock(AudioSampleBuffer& buffer, MidiBuffer& midi_messa
     last_seconds_time_ += num_samples * sample_time;
     sample_offset += num_samples;
   }
+  for (auto* layer : layers) layer->playheads.finishBlock();
 }
 
 bool SynthPlugin::hasEditor() const {

@@ -60,6 +60,7 @@ namespace vital {
     sampler_->useInput(input(kOriginalKey), SampleSource::kOriginalKey);
     sampler_->useInput(input(kMidi), SampleSource::kMidi);
     sampler_->useInput(input(kNoteCount), SampleSource::kNoteCount);
+    sampler_->useInput(input(kActiveVoices), SampleSource::kActiveVoices);
     sampler_->plug(random_phase, SampleSource::kRandomPhase);
     sampler_->plug(keytrack, SampleSource::kKeytrack);
     sampler_->plug(loop, SampleSource::kLoop);

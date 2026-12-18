@@ -18,6 +18,7 @@
 
 #include "processor.h"
 #include "oto_audio.h"
+#include "sample_playheads.h"
 #include "json/json.h"
 #include "utils.h"
 
@@ -34,14 +35,17 @@ namespace vital {
       void loadSample(const float* buffer, int size, int rate);
       void loadSample(const float* left, const float* right, int size, int rate);
       Snapshot snapshot() const { return std::atomic_load(&clip_); }
-      void publish(Snapshot clip) { std::atomic_store(&clip_, std::move(clip)); }
+      void publish(Snapshot clip) {
+        std::atomic_store(&clip_, std::move(clip));
+        playheads.invalidate();
+      }
       void setName(const std::string& name) { name_ = name; }
       std::string getName() const { return name_; }
       void setLastBrowsedFile(const std::string& path) { last_browsed_file_ = path; }
       std::string getLastBrowsedFile() const { return last_browsed_file_; }
       json stateToJson();
       void jsonToState(const json& data);
-      std::atomic<float> position{-1};
+      SamplePlayheads playheads;
       std::array<float,128> slides{};
     private:
       Snapshot clip_;
@@ -71,6 +75,7 @@ namespace vital {
         kPan,
         kOriginalKey,
         kNoteCount,
+        kActiveVoices,
         kStart,
         kEnd,
         kPosition,

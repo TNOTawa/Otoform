@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(Otoform VERSION 0.1.2 LANGUAGES CXX)
+project(Otoform VERSION 1.0.0 LANGUAGES CXX)
 if(NOT MINGW OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "Use MinGW-w64 x64 (G++)")
 endif()
@@ -28,7 +28,7 @@ target_include_directories(Otoform PRIVATE ${CMAKE_CURRENT_BINARY_DIR} ${juce} $
   src/synthesis/modulators src/synthesis/modules src/synthesis/producers src/synthesis/utilities)
 target_compile_definitions(Otoform PRIVATE NDEBUG NO_AUTH=1 JUCE_OPENGL3=1 JUCE_USE_CURL=0
   JUCE_VST3_CAN_REPLACE_VST2=0 JucePlugin_Build_VST=0 JucePlugin_Build_VST3=1 JucePlugin_Build_Standalone=0
-  JUCE_APP_VERSION=0.1.2 JUCE_APP_VERSION_HEX=0x102 WINVER=0x0A00 _WIN32_WINNT=0x0A00
+  JUCE_APP_VERSION=1.0.0 JUCE_APP_VERSION_HEX=0x10000 WINVER=0x0A00 _WIN32_WINNT=0x0A00
   NOMINMAX JUCE_USE_WINRT_MIDI=0 JUCE_USE_WINDOWS_MEDIA_FORMAT=0)
 target_compile_options(Otoform PRIVATE -O1 -msse4.1 -Wa,-mbig-obj -Wno-deprecated-declarations
   -Wno-attributes -includecstdint -includecstring -includelimits -includecmath)

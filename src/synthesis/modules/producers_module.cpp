@@ -33,6 +33,7 @@ namespace vital {
       destinations_[i] = createBaseControl(prefix + "destination");
       layers_[i]->useInput(input(kReset), SampleModule::kReset);
       layers_[i]->useInput(input(kNoteCount), SampleModule::kNoteCount);
+      layers_[i]->useInput(input(kActiveVoices), SampleModule::kActiveVoices);
       layers_[i]->useInput(input(kOriginalKey), SampleModule::kOriginalKey);
       layers_[i]->useInput(input(kMidi), SampleModule::kMidi);
     }

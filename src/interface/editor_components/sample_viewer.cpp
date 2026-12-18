@@ -20,7 +20,7 @@
 
 SampleViewer::SampleViewer() : OpenGlImageComponent("Otoform sample") {
   setInterceptsMouseClicks(true,false);
-  startTimerHz(20);
+  playheads_.setTargetComponent(this);
 }
 
 void SampleViewer::refresh() {
@@ -29,14 +29,47 @@ void SampleViewer::refresh() {
   redrawImage(true);
 }
 
-void SampleViewer::timerCallback() {
-  if (!sample_ || !isShowing()) return;
-  auto c=sample_->snapshot();
-  float p=sample_->position.load();
-  if (source_!=c.get() || last_position_!=p) {
-    last_position_=p;
-    redrawImage(true);
+void SampleViewer::init(OpenGlWrapper& open_gl) {
+  OpenGlImageComponent::init(open_gl);
+  playheads_.init(open_gl);
+}
+
+void SampleViewer::destroy(OpenGlWrapper& open_gl) {
+  playheads_.destroy(open_gl);
+  OpenGlImageComponent::destroy(open_gl);
+}
+
+void SampleViewer::render(OpenGlWrapper& open_gl, bool animate) {
+  OpenGlImageComponent::render(open_gl,animate);
+  auto* sample=render_sample_.load(std::memory_order_acquire);
+  if (!animate || !isActive() || !sample || getWidth()<=0 || getHeight()<=2*bar()) return;
+
+  vital::SamplePlayheads::Positions x;
+  const int count=sample->playheads.positions(Time::getMillisecondCounterHiRes(),x);
+  if (!count) return;
+
+  // Separate coincident cursors symmetrically. With time stretching enabled,
+  // even an entire chord can play through exactly the same source position.
+  const float width=float(getWidth());
+  const float line=std::max(1.f,width/460.f);
+  const float gap=std::min(line*2.2f,width/count);
+  const float height=1.f-2.f*bar()/getHeight();
+  std::sort(x.begin(),x.begin()+count);
+  for (int i=0; i<count; ++i) x[i]*=width;
+  playheads_.setNumQuads(count);
+  playheads_.setColor(findColour(Skin::kBodyText,true).withAlpha(.92f));
+  for (int i=0; i<count;) {
+    int end=i+1;
+    while (end<count && x[end]-x[end-1]<gap) ++end;
+    float span=(end-i-1)*gap;
+    float left=std::clamp((x[i]+x[end-1]-span)*.5f,line*.5f,width-line*.5f-span);
+    for (int j=i; j<end; ++j) {
+      float pixel=left+(j-i)*gap-line*.5f;
+      playheads_.setQuad(j,2.f*pixel/width-1.f,-height,2.f*line/width,2.f*height);
+    }
+    i=end;
   }
+  playheads_.render(open_gl,animate);
 }
 
 void SampleViewer::drawBackdrop(const oto::Clip& clip, int w, int h) {
@@ -222,11 +255,6 @@ void SampleViewer::paintToImage(Graphics& g) {
     }
     g.setColour(primary);
     for (float x : {start,end}) g.fillRect(std::clamp(int(x),0,w-2),t,2,height);
-    float position=sample_->position.load();
-    if (position>=0) {
-      g.setColour(ink);
-      g.drawVerticalLine(int(position*w),t,h-t);
-    }
   }
   g.restoreState();
   auto small=Fonts::instance()->proportional_regular().withPointHeight(t*.40f);
